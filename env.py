@@ -1,0 +1,33 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    service_name: str = 'metabattle'
+
+    jwt_secret_key: str
+    admin_password: str
+
+    server_port: int = 5000
+    workers_num: int = 1
+
+    mongodb_host: str = 'localhost'
+    mongodb_port: int = 27017
+
+    algo_network: str = 'mainnet'
+    algod_address: str
+    algod_token: str
+    algo_indexer_address: str
+
+    cors_allowed_origins: list[str] = ['*']
+
+    log_level: str = 'INFO'
+
+    log_to_airtable: bool = False
+    airtable_api_key: str
+    airtable_base_id: str
+    airtable_table_name: str
+
+    model_config = SettingsConfigDict(env_file='.env', env_file_encoding='utf-8')
+
+
+settings = Settings()

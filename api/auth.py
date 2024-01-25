@@ -1,0 +1,89 @@
+import base64
+import logging
+import time
+from dataclasses import dataclass
+
+from algosdk.v2client import indexer
+from dataclasses_json import dataclass_json
+from fastapi import HTTPException
+from jose import jwt
+
+from api import db
+from api.db import Player, AuthVerification
+from api.util import get_uuid
+from env import settings
+
+
+ALGORITHM = 'HS256'
+indexer_client = indexer.IndexerClient(indexer_token=settings.algod_token, indexer_address=settings.algo_indexer_address)
+logger = logging.getLogger(__name__)
+
+
+@dataclass_json
+@dataclass
+class JwtPayload:
+    player_id: str
+    timestamp: int
+
+
+def decode_jwt_token(token: str) -> JwtPayload:
+    payload_dict = jwt.decode(token, settings.jwt_secret_key, algorithms=[ALGORITHM])
+    return JwtPayload.from_dict(payload_dict)
+
+
+def generate_jwt_token(algo_address: str) -> str:
+    player = db.players.get_one(algo_address=algo_address)
+    if player is None:
+        player = Player(name=algo_address, algo_address=algo_address)
+        db.players.create(player)
+
+    payload = JwtPayload(player_id=player.id, timestamp=int(time.time()))
+    player.auth_token = jwt.encode(payload.to_dict(), settings.jwt_secret_key, algorithm=ALGORITHM)
+    db.players.update(player)
+
+    return player.auth_token
+
+
+def player_from_token(token: str) -> Player:
+    payload = decode_jwt_token(token)
+    player = db.players.get_one(id=payload.player_id)
+    if player is None:
+        raise HTTPException(status_code=404, detail=f'No player with id {payload.player_id}')
+    if player.auth_token != token:
+        raise HTTPException(status_code=400, detail=f'Invalid token for player {player.id}')
+    return player
+
+
+def get_challenge(algo_address: str) -> AuthVerification:
+    active_challenge = db.auth_challenges.get_one(algo_address=algo_address, sign_txid=None)
+    if active_challenge is None:
+        active_challenge = AuthVerification(algo_address=algo_address, challenge_code=get_uuid())
+        db.auth_challenges.create(active_challenge)
+    return active_challenge
+
+
+def check_challenge(algo_address: str, challenge_txid: str) -> None:
+    active_challenge = db.auth_challenges.get_one(algo_address=algo_address, sign_txid=None)
+    if active_challenge is None:
+        raise HTTPException(status_code=404, detail=f'No active challenge for {algo_address}')
+
+    data = indexer_client.transaction(txid=challenge_txid)
+    transaction = data.get('transaction')
+    if transaction is None:
+        raise HTTPException(status_code=404, detail=f'No tx with id {challenge_txid}')
+    if transaction['sender'] != algo_address:
+        raise HTTPException(status_code=400, detail=f'Wrong sender for tx {challenge_txid}')
+    note_b64 = transaction.get('note')
+    if note_b64 is None:
+        raise HTTPException(status_code=400, detail=f'No note for tx {challenge_txid}')
+
+    bytes_repr = bytes(note_b64, encoding='utf-8')
+    decoded_string = base64.b64decode(bytes_repr)
+    note_text = str(decoded_string, encoding='utf-8')
+
+    if note_text != active_challenge.challenge_code:
+        logger.error(f'Wrong challenge code for tx {challenge_txid}: {note_text} != {active_challenge.challenge_code}')
+        raise HTTPException(status_code=400, detail=f'Wrong challenge code for tx {challenge_txid}')
+
+    active_challenge.sign_txid = challenge_txid
+    db.auth_challenges.update(active_challenge)

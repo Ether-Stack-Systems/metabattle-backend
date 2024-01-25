@@ -1,0 +1,24 @@
+[[source]]
+url = "https://pypi.org/simple"
+verify_ssl = true
+name = "pypi"
+
+[packages]
+airtable = "*"
+dataclasses-json = "*"
+fastapi = "*"
+py-algorand-sdk = "*"
+pydantic = "*"
+pydantic-settings = "*"
+pymongo = "*"
+python-dotenv = "*"
+python-jose = {extras = ["cryptography"], version = "*"}
+python-multipart = "*"
+requests = "*"
+uvicorn = {extras = ["standard"], version = "*"}
+
+[dev-packages]
+
+[requires]
+python_version = "3.12"
+python_full_version = "3.12.0"
