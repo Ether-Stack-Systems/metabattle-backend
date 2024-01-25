@@ -54,16 +54,16 @@ def player_from_token(token: str) -> Player:
     return player
 
 
-def get_challenge(algo_address: str) -> AuthVerification:
-    active_challenge = db.auth_challenges.get_one(algo_address=algo_address, sign_txid=None)
-    if active_challenge is None:
-        active_challenge = AuthVerification(algo_address=algo_address, challenge_code=get_uuid())
-        db.auth_challenges.create(active_challenge)
-    return active_challenge
+def get_verification(algo_address: str) -> AuthVerification:
+    active_verification = db.auth_verifications.get_one(algo_address=algo_address, sign_txid=None)
+    if active_verification is None:
+        active_verification = AuthVerification(algo_address=algo_address, challenge_code=get_uuid())
+        db.auth_verifications.create(active_verification)
+    return active_verification
 
 
 def check_challenge(algo_address: str, challenge_txid: str) -> None:
-    active_challenge = db.auth_challenges.get_one(algo_address=algo_address, sign_txid=None)
+    active_challenge = db.auth_verifications.get_one(algo_address=algo_address, sign_txid=None)
     if active_challenge is None:
         raise HTTPException(status_code=404, detail=f'No active challenge for {algo_address}')
 
@@ -81,9 +81,9 @@ def check_challenge(algo_address: str, challenge_txid: str) -> None:
     decoded_string = base64.b64decode(bytes_repr)
     note_text = str(decoded_string, encoding='utf-8')
 
-    if note_text != active_challenge.challenge_code:
-        logger.error(f'Wrong challenge code for tx {challenge_txid}: {note_text} != {active_challenge.challenge_code}')
+    if note_text != active_challenge.verification_code:
+        logger.error(f'Wrong challenge code for tx {challenge_txid}: {note_text} != {active_challenge.verification_code}')
         raise HTTPException(status_code=400, detail=f'Wrong challenge code for tx {challenge_txid}')
 
     active_challenge.sign_txid = challenge_txid
-    db.auth_challenges.update(active_challenge)
+    db.auth_verifications.update(active_challenge)

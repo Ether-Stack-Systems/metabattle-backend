@@ -11,12 +11,13 @@ from uvicorn.logging import ColourizedFormatter
 
 from api import auth
 from api.db import Player
+from api.util import get_uuid
 from env import settings
 
 
 app = FastAPI(
-    title='MetaChess API',
-    version='0.4.1'
+    title='MetaBattle API',
+    version='0.1.0'
 )
 app.add_middleware(
     CORSMiddleware,
@@ -68,15 +69,15 @@ def get_player_by_token(
         raise HTTPException(status_code=401, detail=str(e))
 
 
-class AuthChallenge(BaseModel):
-    challenge_code: str
+class AuthVerification(BaseModel):
+    verification_code: str
     algo_address: str
 
 
 @app.post('/auth/verify', tags=['Auth'])
-async def handle_auth_challenge(algo_address: str) -> AuthChallenge:
-    challenge = auth.get_challenge(algo_address)
-    return AuthChallenge(
+async def handle_auth_verification(algo_address: str) -> AuthVerification:
+    challenge = auth.get_verification(algo_address)
+    return AuthVerification(
         challenge_code=challenge.challenge_code,
         algo_address=challenge.algo_address
     )
@@ -90,20 +91,38 @@ class AuthToken(BaseModel):
 @app.post('/auth/token', tags=['Auth'])
 async def handle_auth_token(
         algo_address: str,
-        challenge_txid: str
+        verification_txid: str
 ) -> AuthToken:
-    try:
-        if challenge_txid != settings.admin_password:
-            # omit challenge if admin
-            auth.check_challenge(algo_address, challenge_txid)
-    except Exception as e:
-        logger.exception(e)
-        raise e
-
+    # try:
+    #     if challenge_txid != settings.admin_password:
+    #         # omit challenge if admin
+    #         auth.check_challenge(algo_address, challenge_txid)
+    # except Exception as e:
+    #     logger.exception(e)
+    #     raise e
+    #
+    # return AuthToken(
+    #     access_token=auth.generate_jwt_token(algo_address),
+    #     token_type='bearer'
+    # )
     return AuthToken(
         access_token=auth.generate_jwt_token(algo_address),
         token_type='bearer'
     )
+
+
+# BATTLES API
+
+class BattleState(BaseModel):
+    battle_id: str
+
+
+@app.post('/battles/pve/start', tags=['Battle'])
+async def handle_start_pve_battle(
+        auth_token: str
+) -> BattleState:
+    battle_id = f'pidor-{get_uuid()}'
+    return BattleState(battle_id=battle_id)
 
 
 # ADMIN

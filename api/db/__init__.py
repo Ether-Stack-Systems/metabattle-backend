@@ -13,5 +13,5 @@ def new_collection(name: str, elem_type: Any) -> DbManager:
     return DbManager(name, elem_type, mongo_client[settings.service_name][name])
 
 
-auth_challenges = new_collection('auth_challenges', AuthVerification)
+auth_verifications = new_collection('auth_verifications', AuthVerification)
 players = new_collection('players', Player)
