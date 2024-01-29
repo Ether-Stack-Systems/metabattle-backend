@@ -57,7 +57,7 @@ def player_from_token(token: str) -> Player:
 def get_verification(algo_address: str) -> AuthVerification:
     active_verification = db.auth_verifications.get_one(algo_address=algo_address, sign_txid=None)
     if active_verification is None:
-        active_verification = AuthVerification(algo_address=algo_address, challenge_code=get_uuid())
+        active_verification = AuthVerification(algo_address=algo_address, verification_code=get_uuid())
         db.auth_verifications.create(active_verification)
     return active_verification
 

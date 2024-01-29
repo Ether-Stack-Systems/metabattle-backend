@@ -11,7 +11,7 @@ from api.util import get_uuid
 @dataclass
 class AuthVerification:
     algo_address: str
-    challenge_code: str
+    verification_code: str
     sign_txid: str | None = None
 
     id: str = field(default_factory=get_uuid)

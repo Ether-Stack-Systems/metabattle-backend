@@ -7,10 +7,9 @@ from pydantic import BaseModel
 
 from fastapi import FastAPI, HTTPException, Depends
 from starlette.middleware.cors import CORSMiddleware
-from uvicorn.logging import ColourizedFormatter
 
 from api import auth
-from api.db import Player
+from api.db import Player, AuthVerification
 from api.util import get_uuid
 from env import settings
 
@@ -59,27 +58,17 @@ logger = logging.getLogger(__name__)
 #     return response
 
 
-def get_player_by_token(
-        token: Annotated[str, Depends(oauth2_scheme)]
-) -> Player:
-    try:
-        return auth.player_from_token(token)
-    except Exception as e:
-        logger.error(e)
-        raise HTTPException(status_code=401, detail=str(e))
-
-
-class AuthVerification(BaseModel):
-    verification_code: str
+class AuthVerificationCode(BaseModel):
     algo_address: str
+    verification_code: str
 
 
 @app.post('/auth/verify', tags=['Auth'])
-async def handle_auth_verification(algo_address: str) -> AuthVerification:
-    challenge = auth.get_verification(algo_address)
-    return AuthVerification(
-        challenge_code=challenge.challenge_code,
-        algo_address=challenge.algo_address
+async def handle_auth_verification(algo_address: str) -> AuthVerificationCode:
+    verification = auth.get_verification(algo_address)
+    return AuthVerificationCode(
+        verification_code=verification.verification_code,
+        algo_address=verification.algo_address
     )
 
 
@@ -125,6 +114,15 @@ async def handle_start_pve_battle(
     return BattleState(battle_id=battle_id)
 
 
+@app.post('/battles/pve/move', tags=['Battle'])
+async def handle_battle_move(
+        auth_token: str,
+        battle_id: str,
+        move_id: str
+) -> BattleState:
+    return BattleState(battle_id=battle_id)
+
+
 # ADMIN
 
 # TODO: remove password, check admin from token
@@ -149,16 +147,6 @@ logging.basicConfig(
     datefmt=LOG_DATE_FORMAT,
     level=settings.log_level
 )
-
-
-@app.on_event('startup')
-async def startup_event():
-    console_formatter = ColourizedFormatter(
-        fmt=LOG_FORMAT,
-        datefmt=LOG_DATE_FORMAT,
-        use_colors=True
-    )
-    logging.getLogger('uvicorn.access').handlers[0].setFormatter(console_formatter)
 
 
 if __name__ == '__main__':
