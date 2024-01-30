@@ -1,7 +1,6 @@
 import logging
 
 import uvicorn
-from fastapi.security import OAuth2PasswordBearer
 from pydantic import BaseModel
 
 from fastapi import FastAPI
@@ -10,11 +9,13 @@ from starlette.middleware.cors import CORSMiddleware
 from api import auth, db
 from api.game.model import Move, Battle, BattleRound
 from api.game.pve import create_pve, process_pve_round
+from api.meta_token import send_meta_token
+from api.model import Player, MetaReward
 from env import settings
 
 app = FastAPI(
     title='MetaBattle API',
-    version='0.2.0'
+    version='0.3.0'
 )
 app.add_middleware(
     CORSMiddleware,
@@ -23,8 +24,13 @@ app.add_middleware(
     allow_methods=['*'],
     allow_headers=['*'],
 )
-oauth2_scheme = OAuth2PasswordBearer(
-    tokenUrl='/auth/oauth2'
+
+LOG_FORMAT = '[%(asctime)s][%(levelname)s][%(name)s] %(message)s'
+LOG_DATE_FORMAT = '%I:%M:%S'
+logging.basicConfig(
+    format=LOG_FORMAT,
+    datefmt=LOG_DATE_FORMAT,
+    level=settings.log_level
 )
 
 logging.getLogger('connectionpool').setLevel(logging.INFO)
@@ -47,7 +53,7 @@ async def handle_auth_verification(algo_address: str) -> AuthVerificationCode:
 
 class AuthToken(BaseModel):
     access_token: str
-    token_type: str = 'bearer'
+    token_type: str
 
 
 @app.post('/auth/token', tags=['Auth'])
@@ -55,16 +61,17 @@ async def handle_auth_token(
         algo_address: str,
         verification_txid: str
 ) -> AuthToken:
-    try:
-        if verification_txid != settings.admin_password:
-            # omit verification if admin
+    if verification_txid != settings.admin_password:
+        # VERIFY CODE IF NOT ADMIN CODE
+        try:
             auth.check_verification(algo_address, verification_txid)
-    except Exception as e:
-        logger.exception(e)
-        raise e
+        except Exception as e:
+            logger.exception(e)
+            raise e
 
     return AuthToken(
         access_token=auth.generate_jwt_token(algo_address),
+        token_type='bearer'
     )
 
 
@@ -122,6 +129,38 @@ class PveBattle(BaseModel):
         )
 
 
+def pay_meta_reward(player: Player, battle_id: str) -> MetaReward:
+    reward = MetaReward(
+        player_id=player.id,
+        address=player.algo_address,
+        battle_id=battle_id,
+        amount=settings.pve_meta_reward_amount
+    )
+    db.meta_rewards.create(reward)
+
+    player.meta_tokens_won += reward.amount
+    db.players.update(player)
+
+    try:
+        reward.txid = send_meta_token(player.algo_address, reward.amount, note=f'Good battle, {player.name}!')
+        if reward.txid is not None:
+            db.meta_rewards.update(reward)
+    except Exception as e:
+        logger.error(f'Failed to send META reward, but saved in DB. Error: {e}', exc_info=True)
+
+    return reward
+
+
+def record_player_pve(battle: Battle, player: Player) -> Player:
+    player.pve_count += 1
+    if battle.winner_id == player.id:
+        player.pve_won += 1
+        pay_meta_reward(player, battle.id)
+    db.players.update(player)
+
+    return player
+
+
 @app.post('/battles/pve/round', tags=['PVE'])
 async def handle_pve_round(
         auth_token: str,
@@ -133,21 +172,10 @@ async def handle_pve_round(
     battle = process_pve_round(battle_id, player_move)
 
     if battle.winner_id is not None:
-        player.pve_count += 1
-        if battle.winner_id == player.id:
-            player.pve_won += 1
-        db.players.update(player)
+        _ = record_player_pve(battle, player)
 
     return PveBattle.from_battle(battle)
 
-
-LOG_FORMAT = '[%(asctime)s][%(levelname)s][%(name)s] %(message)s'
-LOG_DATE_FORMAT = '%I:%M:%S'
-logging.basicConfig(
-    format=LOG_FORMAT,
-    datefmt=LOG_DATE_FORMAT,
-    level=settings.log_level
-)
 
 if __name__ == '__main__':
     uvicorn.run('api.main:app', host='0.0.0.0', port=settings.server_port, workers=settings.workers_num)

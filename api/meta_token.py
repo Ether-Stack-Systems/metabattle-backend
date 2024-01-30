@@ -3,13 +3,12 @@ import logging
 from algosdk import mnemonic, account, transaction
 from algosdk.v2client.algod import AlgodClient
 
-from api import db
-from api.db import Player, MetaReward
 from env import settings
 
 
 META_DECIMALS = 6
 META_ASA_ID = 712012773
+
 
 algod_client = AlgodClient(settings.algod_token, settings.algod_address,
                            headers={
@@ -44,24 +43,3 @@ def send_meta_token(address: str, amount: float, note: str | None = None) -> str
     except Exception as e:
         logger.error(e, exc_info=True)
         return None
-
-
-def pay_meta_reward(player: Player, battle_id: str) -> MetaReward:
-    meta_prize_amount = 3
-    reward = MetaReward(
-        player_id=player.id,
-        player_address=player.algo_address,
-        battle_id=battle_id,
-        tokens=meta_prize_amount
-    )
-    db.meta_rewards.create(reward)
-
-    player.meta_tokens_won += meta_prize_amount
-    db.players.update(player)
-
-    reward.txid = send_meta_token(player.algo_address, meta_prize_amount,
-                                  note=f'Good metabattle, {player.name}!')
-    if reward.txid is not None:
-        db.meta_rewards.update(reward)
-
-    return reward

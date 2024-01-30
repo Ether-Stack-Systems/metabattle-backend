@@ -2,7 +2,7 @@ from pymongo import MongoClient
 
 from api.classes.db_manager import DbManager
 from api.game.model import Battle
-from api.model import AuthVerification, Player
+from api.model import AuthVerification, Player, MetaReward
 from env import settings
 
 mongo_client = MongoClient(host=settings.mongodb_host, port=settings.mongodb_port)
@@ -15,3 +15,4 @@ def new_collection[T](name: str, elem_type: type[T]) -> DbManager[T]:
 auth_verifications = new_collection('auth_verifications', AuthVerification)
 players = new_collection('players', Player)
 battles = new_collection('battles', Battle)
+meta_rewards = new_collection('meta_rewards', MetaReward)

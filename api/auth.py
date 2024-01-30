@@ -63,8 +63,8 @@ def get_verification(algo_address: str) -> AuthVerification:
 
 
 def check_verification(algo_address: str, verification_txid: str) -> None:
-    active_challenge = db.auth_verifications.get_one(algo_address=algo_address, sign_txid=None)
-    if active_challenge is None:
+    active_verification = db.auth_verifications.get_one(algo_address=algo_address, sign_txid=None)
+    if active_verification is None:
         raise HTTPException(status_code=404, detail=f'No active challenge for {algo_address}')
 
     data = indexer_client.transaction(txid=verification_txid)
@@ -81,9 +81,9 @@ def check_verification(algo_address: str, verification_txid: str) -> None:
     decoded_string = base64.b64decode(bytes_repr)
     note_text = str(decoded_string, encoding='utf-8')
 
-    if note_text != active_challenge.verification_code:
-        logger.error(f'Wrong challenge code for tx {verification_txid}: {note_text} != {active_challenge.verification_code}')
+    if note_text != active_verification.verification_code:
+        logger.error(f'Wrong challenge code for tx {verification_txid}: {note_text} != {active_verification.verification_code}')
         raise HTTPException(status_code=400, detail=f'Wrong challenge code for tx {verification_txid}')
 
-    active_challenge.sign_txid = verification_txid
-    db.auth_verifications.update(active_challenge)
+    active_verification.sign_txid = verification_txid
+    db.auth_verifications.update(active_verification)

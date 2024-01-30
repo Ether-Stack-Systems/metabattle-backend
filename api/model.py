@@ -35,3 +35,17 @@ class Player(BaseEntity['Player']):
     created: datetime = field(default_factory=datetime.now)
     updated: datetime = field(default_factory=datetime.now)
     id: str = field(default_factory=get_uuid)
+
+
+@dataclass_json
+@dataclass
+class MetaReward(BaseEntity['MetaReward']):
+    player_id: str
+    address: str
+    amount: float
+    battle_id: str
+    txid: str | None = None
+
+    created: datetime = field(default_factory=datetime.now)
+    updated: datetime = field(default_factory=datetime.now)
+    id: str = field(default_factory=get_uuid)

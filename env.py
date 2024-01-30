@@ -13,19 +13,21 @@ class Settings(BaseSettings):
     mongodb_host: str = 'localhost'
     mongodb_port: int = 27017
 
-    algo_network: str = 'mainnet'
+    algo_mnemonic: str
     algod_address: str
     algod_token: str
     algo_indexer_address: str
 
     cors_allowed_origins: list[str] = ['*']
-
     log_level: str = 'INFO'
 
     log_to_airtable: bool = False
     airtable_api_key: str
     airtable_base_id: str
     airtable_table_name: str
+
+    # game settings TODO: different settings class
+    pve_meta_reward_amount: float = 1
 
     model_config = SettingsConfigDict(env_file='.env', env_file_encoding='utf-8')
 
