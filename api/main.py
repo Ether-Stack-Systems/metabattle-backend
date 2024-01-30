@@ -177,5 +177,18 @@ async def handle_pve_round(
     return PveBattle.from_battle(battle)
 
 
+# ADMIN API
+
+def check_admin_password(password: str) -> None:
+    if password != settings.admin_password:
+        raise Exception('Wrong admin password!')
+
+
+@app.get('/admin/players', tags=['Admin'])
+async def handle_get_players(password: str) -> list[Player]:
+    check_admin_password(password)
+    return db.players.get_all()
+
+
 if __name__ == '__main__':
     uvicorn.run('api.main:app', host='0.0.0.0', port=settings.server_port, workers=settings.workers_num)
