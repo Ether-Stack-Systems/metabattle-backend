@@ -3,7 +3,7 @@ import logging
 import uvicorn
 from pydantic import BaseModel
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
 from api import auth, db
@@ -13,8 +13,6 @@ from api.meta_token import send_meta_token
 from api.model import Player, MetaReward
 from env import settings
 
-
-# TODO: improve API exceptions to HTTPexceptions
 
 app = FastAPI(
     title='MetaBattle API',
@@ -93,7 +91,8 @@ async def handle_new_pve(
     # TODO: move to def args with FastAPI Depends feature
     player = auth.player_from_token(auth_token)
     if player.current_battle_id is not None:
-        raise Exception('Already in battle!')
+        raise HTTPException(status_code=400, detail='Already in battle!')
+
     battle = create_pve(player_id=player.id, max_score=max_score)
 
     # TODO: handle the case when it wasn't updated (so we don't have current_battle_id and may think there is no battle)
@@ -147,13 +146,14 @@ def pay_meta_reward(player: Player, battle_id: str) -> MetaReward:
         if reward.txid is not None:
             db.meta_rewards.update(reward)
     except Exception as e:
-        logger.error(f'Failed to send META reward, but saved in DB. Error: {e}', exc_info=True)
+        logger.error(f'Failed to send META reward, but it saved in DB. Error: {e}', exc_info=True)
 
     return reward
 
 
 def record_player_pve(battle: Battle, player: Player) -> Player:
     player.pve_count += 1
+    player.current_battle_id = None
     if battle.winner_id == player.id:
         player.pve_won += 1
         pay_meta_reward(player, battle.id)
@@ -170,11 +170,16 @@ async def handle_pve_round(
     # TODO: move to def args with FastAPI Depend feature
     player = auth.player_from_token(auth_token)
     if player.current_battle_id is None:
-        raise Exception('No current battle!')
+        raise HTTPException(status_code=400, detail=f'No active battle for player {player.name}!')
+
     battle = process_pve_round(player.current_battle_id, player_move)
+    if battle is None:
+        # rare inconsistent case but ...
+        player.current_battle_id = None
+        db.players.update(player)
+        raise HTTPException(status_code=400, detail=f'No active battle for player {player.name}!')
 
     if battle.is_ended():
-        # TODO: handle the case "player not updated -> we think it has battle"
         _ = record_player_pve(battle, player)
 
     return PveBattle.from_battle(battle)
@@ -184,13 +189,19 @@ async def handle_pve_round(
 
 def check_admin_password(password: str) -> None:
     if password != settings.admin_password:
-        raise Exception('Wrong admin password!')
+        raise HTTPException(status_code=401, detail='Wrong admin password!')
 
 
 @app.get('/admin/players', tags=['Admin'])
 async def handle_get_players(password: str) -> list[Player]:
     check_admin_password(password)
     return db.players.get_all()
+
+
+@app.get('/admin/battles', tags=['Admin'])
+async def handle_get_battles(password: str) -> list[Battle]:
+    check_admin_password(password)
+    return db.battles.get_all()
 
 
 if __name__ == '__main__':

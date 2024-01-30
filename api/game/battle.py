@@ -33,10 +33,10 @@ def update_battle(battle: Battle, round: BattleRound) -> Battle:
     return battle
 
 
-def process_battle_round(battle_id: str, p1_move: Move, p2_move: Move) -> Battle:
+def process_battle_round(battle_id: str, p1_move: Move, p2_move: Move) -> Battle | None:
     battle = db.battles.get_by_primary_key(battle_id)
     if battle.winner_id is not None:
-        raise Exception(f'Battle {battle_id} is already finished.')
+        return None
 
     round = get_round(battle.p1.id, p1_move, battle.p2.id, p2_move)
     battle = update_battle(battle, round)
