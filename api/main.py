@@ -1,22 +1,20 @@
 import logging
-from typing import Annotated
 
 import uvicorn
-from fastapi.security import OAuth2PasswordRequestForm, OAuth2PasswordBearer
+from fastapi.security import OAuth2PasswordBearer
 from pydantic import BaseModel
 
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 
-from api import auth
-from api.db import Player, AuthVerification
-from api.util import get_uuid
+from api import auth, db
+from api.game.model import Move, Battle, BattleRound
+from api.game.pve import create_pve, process_pve_round
 from env import settings
-
 
 app = FastAPI(
     title='MetaBattle API',
-    version='0.1.0'
+    version='0.2.0'
 )
 app.add_middleware(
     CORSMiddleware,
@@ -31,31 +29,6 @@ oauth2_scheme = OAuth2PasswordBearer(
 
 logging.getLogger('connectionpool').setLevel(logging.INFO)
 logger = logging.getLogger(__name__)
-
-
-# TODO: check, fix
-# @app.middleware("http")
-# async def log_requests(request: Request, call_next):
-#     logger.debug(f'{request.method} {request.url.path}')
-#     if request.headers:
-#         logger.debug(f'Headers: {request.headers}')
-#     if request.path_params:
-#         logger.debug(f'Path params: {request.path_params}')
-#     if request.query_params:
-#         logger.debug(f'Query params: {request.query_params}')
-#     try:
-#         request_body = await request.json()
-#         if request_body:
-#             logger.debug(f'Body:\n{json.dumps(request_body, indent=2, default=str)}')
-#     except Exception as e:
-#         pass
-#
-#     start_time = time.time()
-#     response = await call_next(request)
-#     process_time = time.time() - start_time
-#
-#     logger.debug(f'{request.method} {response.status_code}, {process_time * 1000:.2f}ms')
-#     return response
 
 
 class AuthVerificationCode(BaseModel):
@@ -74,7 +47,7 @@ async def handle_auth_verification(algo_address: str) -> AuthVerificationCode:
 
 class AuthToken(BaseModel):
     access_token: str
-    token_type: str
+    token_type: str = 'bearer'
 
 
 @app.post('/auth/token', tags=['Auth'])
@@ -82,62 +55,90 @@ async def handle_auth_token(
         algo_address: str,
         verification_txid: str
 ) -> AuthToken:
-    # try:
-    #     if challenge_txid != settings.admin_password:
-    #         # omit challenge if admin
-    #         auth.check_challenge(algo_address, challenge_txid)
-    # except Exception as e:
-    #     logger.exception(e)
-    #     raise e
-    #
-    # return AuthToken(
-    #     access_token=auth.generate_jwt_token(algo_address),
-    #     token_type='bearer'
-    # )
+    try:
+        if verification_txid != settings.admin_password:
+            # omit verification if admin
+            auth.check_verification(algo_address, verification_txid)
+    except Exception as e:
+        logger.exception(e)
+        raise e
+
     return AuthToken(
         access_token=auth.generate_jwt_token(algo_address),
-        token_type='bearer'
     )
 
 
-# BATTLES API
+# BATTLE API
 
-class BattleState(BaseModel):
+class BattleStart(BaseModel):
     battle_id: str
+    location_id: str = 'хз будет вообще это поле или нет, но в этом объекте точно ещё что-то будет, так что для примера'
 
 
-@app.post('/battles/pve/start', tags=['Battle'])
-async def handle_start_pve_battle(
-        auth_token: str
-) -> BattleState:
-    battle_id = f'pidor-{get_uuid()}'
-    return BattleState(battle_id=battle_id)
+@app.post('/battles/pve/new', tags=['PVE'])
+async def handle_new_pve(
+        auth_token: str,
+        max_score: int = 1
+) -> BattleStart:
+    # TODO: move to def args with FastAPI Depends feature
+    player = auth.player_from_token(auth_token)
+    battle = create_pve(player_id=player.id, max_score=max_score)
+
+    player.current_battle_id = battle.id
+    db.players.update(player)
+
+    return BattleStart(battle_id=battle.id)
 
 
-@app.post('/battles/pve/move', tags=['Battle'])
-async def handle_battle_move(
+class PveRound(BaseModel):
+    player_move: Move
+    pc_move: Move
+    winner_id: str | None = None
+
+    @classmethod
+    def from_battle_round(cls, battle_round: BattleRound) -> 'PveRound':
+        return cls(
+            player_move=battle_round.p1_move,
+            pc_move=battle_round.p2_move,
+            winner_id=battle_round.winner_id
+        )
+
+
+class PveBattle(BaseModel):
+    battle_id: str
+    player_score: int
+    pc_score: int
+    rounds: list[PveRound]
+    winner_id: str | None = None
+
+    @classmethod
+    def from_battle(cls, battle: Battle) -> 'PveBattle':
+        return cls(
+            battle_id=battle.id,
+            player_score=battle.p1.score,
+            pc_score=battle.p2.score,
+            rounds=[PveRound.from_battle_round(r) for r in battle.rounds],
+            winner_id=battle.winner_id
+        )
+
+
+@app.post('/battles/pve/round', tags=['PVE'])
+async def handle_pve_round(
         auth_token: str,
         battle_id: str,
-        move_id: str
-) -> BattleState:
-    return BattleState(battle_id=battle_id)
+        player_move: Move
+) -> PveBattle:
+    # TODO: move to def args with FastAPI Depend feature
+    player = auth.player_from_token(auth_token)
+    battle = process_pve_round(battle_id, player_move)
 
+    if battle.winner_id is not None:
+        player.pve_count += 1
+        if battle.winner_id == player.id:
+            player.pve_won += 1
+        db.players.update(player)
 
-# ADMIN
-
-# TODO: remove password, check admin from token
-def check_admin(password: str) -> None:
-    if password != settings.admin_password:
-        raise HTTPException(status_code=401, detail='Wrong password')
-
-
-@app.post('/auth/oauth2')
-async def handle_validate_oauth2(
-        form_data: Annotated[OAuth2PasswordRequestForm, Depends()]
-) -> AuthToken:
-    algo_address = form_data.username
-    challenge_txid = form_data.password
-    return await handle_auth_token(algo_address, challenge_txid)
+    return PveBattle.from_battle(battle)
 
 
 LOG_FORMAT = '[%(asctime)s][%(levelname)s][%(name)s] %(message)s'
@@ -147,7 +148,6 @@ logging.basicConfig(
     datefmt=LOG_DATE_FORMAT,
     level=settings.log_level
 )
-
 
 if __name__ == '__main__':
     uvicorn.run('api.main:app', host='0.0.0.0', port=settings.server_port, workers=settings.workers_num)

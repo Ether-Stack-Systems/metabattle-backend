@@ -50,7 +50,7 @@ def player_from_token(token: str) -> Player:
     if player is None:
         raise HTTPException(status_code=404, detail=f'No player with id {payload.player_id}')
     if player.auth_token != token:
-        raise HTTPException(status_code=400, detail=f'Invalid token for player {player.id}')
+        raise HTTPException(status_code=401, detail=f'Invalid token for player {player.id}')
     return player
 
 
@@ -62,28 +62,28 @@ def get_verification(algo_address: str) -> AuthVerification:
     return active_verification
 
 
-def check_challenge(algo_address: str, challenge_txid: str) -> None:
+def check_verification(algo_address: str, verification_txid: str) -> None:
     active_challenge = db.auth_verifications.get_one(algo_address=algo_address, sign_txid=None)
     if active_challenge is None:
         raise HTTPException(status_code=404, detail=f'No active challenge for {algo_address}')
 
-    data = indexer_client.transaction(txid=challenge_txid)
+    data = indexer_client.transaction(txid=verification_txid)
     transaction = data.get('transaction')
     if transaction is None:
-        raise HTTPException(status_code=404, detail=f'No tx with id {challenge_txid}')
+        raise HTTPException(status_code=404, detail=f'No tx with id {verification_txid}')
     if transaction['sender'] != algo_address:
-        raise HTTPException(status_code=400, detail=f'Wrong sender for tx {challenge_txid}')
+        raise HTTPException(status_code=400, detail=f'Wrong sender for tx {verification_txid}')
     note_b64 = transaction.get('note')
     if note_b64 is None:
-        raise HTTPException(status_code=400, detail=f'No note for tx {challenge_txid}')
+        raise HTTPException(status_code=400, detail=f'No note for tx {verification_txid}')
 
     bytes_repr = bytes(note_b64, encoding='utf-8')
     decoded_string = base64.b64decode(bytes_repr)
     note_text = str(decoded_string, encoding='utf-8')
 
     if note_text != active_challenge.verification_code:
-        logger.error(f'Wrong challenge code for tx {challenge_txid}: {note_text} != {active_challenge.verification_code}')
-        raise HTTPException(status_code=400, detail=f'Wrong challenge code for tx {challenge_txid}')
+        logger.error(f'Wrong challenge code for tx {verification_txid}: {note_text} != {active_challenge.verification_code}')
+        raise HTTPException(status_code=400, detail=f'Wrong challenge code for tx {verification_txid}')
 
-    active_challenge.sign_txid = challenge_txid
+    active_challenge.sign_txid = verification_txid
     db.auth_verifications.update(active_challenge)
