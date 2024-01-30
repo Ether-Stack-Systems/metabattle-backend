@@ -13,9 +13,12 @@ from api.meta_token import send_meta_token
 from api.model import Player, MetaReward
 from env import settings
 
+
+# TODO: improve API exceptions to HTTPexceptions
+
 app = FastAPI(
     title='MetaBattle API',
-    version='0.3.0'
+    version='0.3.1'
 )
 app.add_middleware(
     CORSMiddleware,
@@ -78,7 +81,7 @@ async def handle_auth_token(
 # BATTLE API
 
 class BattleStart(BaseModel):
-    battle_id: str
+    enemy_id: str
     location_id: str = 'хз будет вообще это поле или нет, но в этом объекте точно ещё что-то будет, так что для примера'
 
 
@@ -89,12 +92,15 @@ async def handle_new_pve(
 ) -> BattleStart:
     # TODO: move to def args with FastAPI Depends feature
     player = auth.player_from_token(auth_token)
+    if player.current_battle_id is not None:
+        raise Exception('Already in battle!')
     battle = create_pve(player_id=player.id, max_score=max_score)
 
+    # TODO: handle the case when it wasn't updated (so we don't have current_battle_id and may think there is no battle)
     player.current_battle_id = battle.id
     db.players.update(player)
 
-    return BattleStart(battle_id=battle.id)
+    return BattleStart(enemy_id=battle.p2.id)
 
 
 class PveRound(BaseModel):
@@ -112,7 +118,6 @@ class PveRound(BaseModel):
 
 
 class PveBattle(BaseModel):
-    battle_id: str
     player_score: int
     pc_score: int
     rounds: list[PveRound]
@@ -121,7 +126,6 @@ class PveBattle(BaseModel):
     @classmethod
     def from_battle(cls, battle: Battle) -> 'PveBattle':
         return cls(
-            battle_id=battle.id,
             player_score=battle.p1.score,
             pc_score=battle.p2.score,
             rounds=[PveRound.from_battle_round(r) for r in battle.rounds],
@@ -137,9 +141,6 @@ def pay_meta_reward(player: Player, battle_id: str) -> MetaReward:
         amount=settings.pve_meta_reward_amount
     )
     db.meta_rewards.create(reward)
-
-    player.meta_tokens_won += reward.amount
-    db.players.update(player)
 
     try:
         reward.txid = send_meta_token(player.algo_address, reward.amount, note=f'Good battle, {player.name}!')
@@ -164,14 +165,16 @@ def record_player_pve(battle: Battle, player: Player) -> Player:
 @app.post('/battles/pve/round', tags=['PVE'])
 async def handle_pve_round(
         auth_token: str,
-        battle_id: str,
         player_move: Move
 ) -> PveBattle:
     # TODO: move to def args with FastAPI Depend feature
     player = auth.player_from_token(auth_token)
-    battle = process_pve_round(battle_id, player_move)
+    if player.current_battle_id is None:
+        raise Exception('No current battle!')
+    battle = process_pve_round(player.current_battle_id, player_move)
 
-    if battle.winner_id is not None:
+    if battle.is_ended():
+        # TODO: handle the case "player not updated -> we think it has battle"
         _ = record_player_pve(battle, player)
 
     return PveBattle.from_battle(battle)

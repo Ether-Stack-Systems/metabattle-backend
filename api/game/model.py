@@ -83,3 +83,6 @@ class Battle(BaseEntity['Battle']):
     created: datetime = field(default_factory=datetime.now)
     updated: datetime = field(default_factory=datetime.now)
     id: str = field(default_factory=get_uuid)
+
+    def is_ended(self) -> bool:
+        return self.winner_id is not None

@@ -30,7 +30,6 @@ class Player(BaseEntity['Player']):
 
     pve_count: int = 0
     pve_won: int = 0
-    meta_tokens_won: int = 0
 
     created: datetime = field(default_factory=datetime.now)
     updated: datetime = field(default_factory=datetime.now)
