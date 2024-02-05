@@ -79,6 +79,7 @@ async def handle_auth_token(
 # BATTLE API
 
 class BattleStart(BaseModel):
+    battle_id: str
     enemy_id: str
     location_id: str = 'хз будет вообще это поле или нет, но в этом объекте точно ещё что-то будет, так что для примера'
 
@@ -96,10 +97,10 @@ async def handle_new_pve(
     battle = create_pve(player_id=player.id, max_score=max_score)
 
     # TODO: handle the case when it wasn't updated (so we don't have current_battle_id and may think there is no battle)
-    player.current_battle_id = battle.id
-    db.players.update(player)
+    # player.current_battle_id = battle.id
+    # db.players.update(player)
 
-    return BattleStart(enemy_id=battle.p2.id)
+    return BattleStart(enemy_id=battle.p2.id, battle_id=battle.id)
 
 
 class PveRound(BaseModel):
@@ -165,19 +166,21 @@ def record_player_pve(battle: Battle, player: Player) -> Player:
 @app.post('/battles/pve/round', tags=['PVE'])
 async def handle_pve_round(
         auth_token: str,
+        battle_id: str,
         player_move: Move
 ) -> PveBattle:
     # TODO: move to def args with FastAPI Depend feature
     player = auth.player_from_token(auth_token)
-    if player.current_battle_id is None:
-        raise HTTPException(status_code=400, detail=f'No active battle for player {player.name}!')
+    # if player.current_battle_id is None:
+    #     raise HTTPException(status_code=400, detail=f'No active battle for player {player.name}!')
 
-    battle = process_pve_round(player.current_battle_id, player_move)
-    if battle is None:
-        # rare inconsistent case but ...
-        player.current_battle_id = None
-        db.players.update(player)
-        raise HTTPException(status_code=400, detail=f'No active battle for player {player.name}!')
+    # battle = process_pve_round(player.current_battle_id, player_move)
+    battle = process_pve_round(battle_id, player_move)
+    # if battle is None:
+    #     # rare inconsistent case but ...
+    #     player.current_battle_id = None
+    #     db.players.update(player)
+    #     raise HTTPException(status_code=400, detail=f'No active battle for player {player.name}!')
 
     if battle.is_ended():
         _ = record_player_pve(battle, player)
