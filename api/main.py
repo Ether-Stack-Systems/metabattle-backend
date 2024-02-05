@@ -68,7 +68,7 @@ async def handle_auth_token(
             auth.check_verification(algo_address, verification_txid)
         except Exception as e:
             logger.exception(e)
-            raise e
+            raise HTTPException(status_code=401, detail=str(e))
 
     return AuthToken(
         access_token=auth.generate_jwt_token(algo_address),

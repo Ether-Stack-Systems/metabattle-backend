@@ -3,7 +3,8 @@ import logging
 import time
 from dataclasses import dataclass
 
-from algosdk.v2client import indexer
+import algosdk
+from algosdk.v2client import indexer, algod
 from dataclasses_json import dataclass_json
 from fastapi import HTTPException
 from jose import jwt
@@ -13,9 +14,14 @@ from api.db import Player, AuthVerification
 from api.util import get_uuid
 from env import settings
 
-
 ALGORITHM = 'HS256'
-indexer_client = indexer.IndexerClient(indexer_token=settings.algod_token, indexer_address=settings.algo_indexer_address)
+indexer_client = indexer.IndexerClient(indexer_token=settings.algod_token,
+                                       indexer_address=settings.algo_indexer_address)
+algod_client = algod.AlgodClient(settings.algod_token, settings.algod_address,
+                                 headers={
+                                     'User-Agent': 'py-algorand-sdk',
+                                     'X-API-Key': settings.algod_token
+                                 })
 logger = logging.getLogger(__name__)
 
 
@@ -67,6 +73,7 @@ def check_verification(algo_address: str, verification_txid: str) -> None:
     if active_verification is None:
         raise HTTPException(status_code=404, detail=f'No active challenge for {algo_address}')
 
+    algosdk.transaction.wait_for_confirmation(algod_client, verification_txid, 4)
     data = indexer_client.transaction(txid=verification_txid)
     transaction = data.get('transaction')
     if transaction is None:
@@ -82,7 +89,8 @@ def check_verification(algo_address: str, verification_txid: str) -> None:
     note_text = str(decoded_string, encoding='utf-8')
 
     if note_text != active_verification.verification_code:
-        logger.error(f'Wrong challenge code for tx {verification_txid}: {note_text} != {active_verification.verification_code}')
+        logger.error(
+            f'Wrong challenge code for tx {verification_txid}: {note_text} != {active_verification.verification_code}')
         raise HTTPException(status_code=400, detail=f'Wrong challenge code for tx {verification_txid}')
 
     active_verification.sign_txid = verification_txid
