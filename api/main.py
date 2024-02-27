@@ -10,13 +10,14 @@ from api import auth, db
 from api.game.model import Move, Battle, BattleRound
 from api.game.pve import create_pve, process_pve_round
 from api.meta_token import send_meta_token
+from api.metapunks import MetapunkInfo, get_wallet_metapunks
 from api.model import Player, MetaReward
 from env import settings
 
 
 app = FastAPI(
     title='MetaBattle API',
-    version='0.3.1'
+    version='0.3.2'
 )
 app.add_middleware(
     CORSMiddleware,
@@ -186,6 +187,13 @@ async def handle_pve_round(
         _ = record_player_pve(battle, player)
 
     return PveBattle.from_battle(battle)
+
+
+# PLAYER API
+
+@app.get('/player/metapunks', tags=['Player'])
+async def handle_player_metapunks(address: str) -> list[MetapunkInfo]:
+    return get_wallet_metapunks(address)
 
 
 # ADMIN API
