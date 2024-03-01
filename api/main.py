@@ -118,19 +118,31 @@ class PveRound(BaseModel):
         )
 
 
+class PveBattleResult(BaseModel):
+    winner: str
+    meta_earned: int = 0
+
+
 class PveBattle(BaseModel):
     player_score: int
     pc_score: int
     rounds: list[PveRound]
-    winner_id: str | None = None
+    result: PveBattleResult
 
     @classmethod
     def from_battle(cls, battle: Battle) -> 'PveBattle':
+        result = None
+        if battle.winner_id is not None:
+            winner = 'pc' if battle.winner_id == 'pc' else 'player'
+            result = PveBattleResult(
+                winner=winner,
+                meta_earned=settings.pve_meta_reward_amount if winner == 'player' else 0
+            )
         return cls(
             player_score=battle.p1.score,
             pc_score=battle.p2.score,
             rounds=[PveRound.from_battle_round(r) for r in battle.rounds],
-            winner_id=battle.winner_id
+            result=result
         )
 
 
