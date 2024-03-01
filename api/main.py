@@ -127,7 +127,7 @@ class PveBattle(BaseModel):
     player_score: int
     pc_score: int
     rounds: list[PveRound]
-    result: PveBattleResult
+    result: PveBattleResult | None = None
 
     @classmethod
     def from_battle(cls, battle: Battle) -> 'PveBattle':
