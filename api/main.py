@@ -107,14 +107,14 @@ async def handle_new_pve(
 class PveRound(BaseModel):
     player_move: Move
     pc_move: Move
-    winner_id: str | None = None
+    winner: str | None = None
 
     @classmethod
     def from_battle_round(cls, battle_round: BattleRound) -> 'PveRound':
         return cls(
             player_move=battle_round.p1_move,
             pc_move=battle_round.p2_move,
-            winner_id=battle_round.winner_id
+            winner='pc' if battle_round.winner_id == 'pc' else 'player'
         )
 
 
