@@ -111,10 +111,14 @@ class PveRound(BaseModel):
 
     @classmethod
     def from_battle_round(cls, battle_round: BattleRound) -> 'PveRound':
+        # TODO: refactor this
+        winner = None
+        if battle_round.winner_id is not None:
+            winner = 'pc' if battle_round.winner_id == 'pc' else 'player'
         return cls(
             player_move=battle_round.p1_move,
             pc_move=battle_round.p2_move,
-            winner='pc' if battle_round.winner_id == 'pc' else 'player'
+            winner=winner
         )
 
 
@@ -131,6 +135,7 @@ class PveBattle(BaseModel):
 
     @classmethod
     def from_battle(cls, battle: Battle) -> 'PveBattle':
+        # TODO: refactor this
         result = None
         if battle.winner_id is not None:
             winner = 'pc' if battle.winner_id == 'pc' else 'player'
