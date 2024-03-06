@@ -18,7 +18,7 @@ from env import settings
 
 app = FastAPI(
     title='MetaBattle API',
-    version='0.4.0',
+    version='0.4.1',
     debug=True
 )
 app.add_middleware(
@@ -65,7 +65,7 @@ class AuthVerificationCode(BaseModel):
 
 @app.post('/auth/verify', tags=['Auth'])
 @wrap_exceptions
-async def handle_auth_verification(algo_address: str) -> AuthVerificationCode:
+async def request_auth_verification(algo_address: str) -> AuthVerificationCode:
     # TODO: implement FastAPI middleware for logging
     logger.debug(f'Verifying {algo_address}...')
 
@@ -83,7 +83,7 @@ class AuthToken(BaseModel):
 
 @app.post('/auth/token', tags=['Auth'])
 @wrap_exceptions
-async def handle_auth_token(
+async def obtain_auth_token(
         algo_address: str,
         verification_txid: str
 ) -> AuthToken:
@@ -96,22 +96,14 @@ async def handle_auth_token(
     )
 
 
-# BATTLE API
+# [deprecated] PVE Battle API
 
 class BattleStart(BaseModel):
     battle_id: str
     enemy_id: str
 
 
-@app.get('/battle/', tags=['Battle'])
-@wrap_exceptions
-async def handle_get_battle_by_id(battle_id: str) -> Battle | None:
-    return db.battles.get_by_primary_key(battle_id)
-
-
-# [deprecated] PVE Battle API
-
-@app.post('/battles/pve/new', tags=['Battle'])
+@app.post('/battles/pve/new', tags=['Deprecated'])
 @wrap_exceptions
 async def handle_new_pve_battle(
         auth_token: str,
@@ -192,7 +184,7 @@ def record_player_pve(battle: Battle, player: Player) -> Player:
     return player
 
 
-@app.post('/battles/pve/round', tags=['Battle'])
+@app.post('/battles/pve/round', tags=['Deprecated'])
 @wrap_exceptions
 async def handle_pve_battle_round(
         auth_token: str,
@@ -224,7 +216,7 @@ class PveStart(BaseModel):
 
 @app.post('/pve/start', tags=['PVE'])
 @wrap_exceptions
-async def handle_pve_start(
+async def start_new_pve_battle(
         auth_token: str,
         # meta_bet: float | None = None
 ) -> PveStart:
@@ -305,7 +297,7 @@ def process_pve_battle(battle: Battle, player: Player) -> PveBattle:
 
 @app.post('/pve/round', tags=['PVE'])
 @wrap_exceptions
-async def handle_pve_round(
+async def process_pve_battle_round(
         auth_token: str,
         battle_id: str,
         move: Move
@@ -324,14 +316,14 @@ async def handle_pve_round(
 
 @app.get('/player/', tags=['Player'])
 @wrap_exceptions
-async def handle_get_player(auth_token: str) -> Player:
+async def get_player_by_auth_token(auth_token: str) -> Player:
     player = auth.player_from_token(auth_token)
     return player
 
 
 @app.get('/player/battle', tags=['Player'])
 @wrap_exceptions
-async def handle_get_current_battle(auth_token: str) -> Battle | None:
+async def get_player_current_battle(auth_token: str) -> Battle | None:
     player = auth.player_from_token(auth_token)
     if player.current_battle_id is None:
         return None
@@ -340,7 +332,7 @@ async def handle_get_current_battle(auth_token: str) -> Battle | None:
 
 @app.get('/player/metapunks', tags=['Player'])
 @wrap_exceptions
-async def handle_get_player_metapunks(player_id: str) -> list[MetapunkInfo]:
+async def get_player_metapunks(player_id: str) -> list[MetapunkInfo]:
     return get_wallet_metapunks(player_id)
 
 
@@ -351,16 +343,23 @@ def check_admin_password(password: str) -> None:
         raise HTTPException(status_code=401, detail='Wrong admin password!')
 
 
+@app.get('/battle/', tags=['Admin'])
+@wrap_exceptions
+async def get_battle_by_id(password: str, battle_id: str) -> Battle | None:
+    check_admin_password(password)
+    return db.battles.get_by_primary_key(battle_id)
+
+
 @app.get('/players', tags=['Admin'])
 @wrap_exceptions
-async def handle_get_players(password: str) -> list[Player]:
+async def get_all_players(password: str) -> list[Player]:
     check_admin_password(password)
     return db.players.get_all()
 
 
 @app.get('/battles', tags=['Admin'])
 @wrap_exceptions
-async def handle_get_battles(password: str) -> list[Battle]:
+async def get_all_battles(password: str) -> list[Battle]:
     check_admin_password(password)
     return db.battles.get_all()
 
