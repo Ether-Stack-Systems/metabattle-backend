@@ -96,117 +96,6 @@ async def obtain_auth_token(
     )
 
 
-# [deprecated] PVE Battle API
-
-class BattleStart(BaseModel):
-    battle_id: str
-    enemy_id: str
-
-
-@app.post('/battles/pve/new', tags=['Deprecated'])
-@wrap_exceptions
-async def handle_new_pve_battle(
-        auth_token: str,
-        max_score: int = 1
-) -> BattleStart:
-    logger.debug(f'Creating new PVE battle for {auth_token}, max_score: {max_score}...')
-
-    # TODO: move to def args with FastAPI Depends feature
-    player = auth.player_from_token(auth_token)
-    if player.current_battle_id is not None:
-        raise HTTPException(status_code=400, detail='Already in battle!')
-    logger.debug(f'Player {player.id} is ready for a new battle!')
-
-    battle = create_pve(player_id=player.id, max_score=max_score)
-
-    # TODO: handle the case when it wasn't updated (so we don't have current_battle_id and may think there is no battle)
-    player.current_battle_id = battle.id
-    db.players.update(player)
-
-    logger.debug(f'New battle created: {battle.id}')
-
-    return BattleStart(enemy_id=battle.p2.id, battle_id=battle.id)
-
-
-class PveBattleRound(BaseModel):
-    player_move: Move
-    pc_move: Move
-    winner: str | None = None
-
-    @classmethod
-    def from_battle_round(cls, battle_round: BattleRound) -> 'PveBattleRound':
-        # TODO: refactor this
-        winner = None
-        if battle_round.winner_id is not None:
-            winner = 'pc' if battle_round.winner_id == 'pc' else 'player'
-        return cls(
-            player_move=battle_round.p1_move,
-            pc_move=battle_round.p2_move,
-            winner=winner
-        )
-
-
-class PveBattleResult(BaseModel):
-    winner: str
-    meta_earned: int = 0
-
-
-class PveBattleInfo(BaseModel):
-    player_score: int
-    pc_score: int
-    rounds: list[PveBattleRound]
-    result: PveBattleResult | None = None
-
-    @classmethod
-    def from_battle(cls, battle: Battle) -> 'PveBattleInfo':
-        # TODO: refactor this
-        result = None
-        if battle.winner_id is not None:
-            winner = 'pc' if battle.winner_id == 'pc' else 'player'
-            result = PveBattleResult(
-                winner=winner,
-                meta_earned=settings.pve_meta_reward_amount if winner == 'player' else 0
-            )
-        return cls(
-            player_score=battle.p1.score,
-            pc_score=battle.p2.score,
-            rounds=[PveBattleRound.from_battle_round(r) for r in battle.rounds],
-            result=result
-        )
-
-
-def record_player_pve(battle: Battle, player: Player) -> Player:
-    player.pve_count += 1
-    player.current_battle_id = None
-    if battle.winner_id == player.id:
-        player.pve_won += 1
-    db.players.update(player)
-    return player
-
-
-@app.post('/battles/pve/round', tags=['Deprecated'])
-@wrap_exceptions
-async def handle_pve_battle_round(
-        auth_token: str,
-        battle_id: str,
-        player_move: Move
-) -> PveBattleInfo:
-    logger.debug(f'Processing PVE round for {auth_token}, battle: {battle_id}, move: {player_move}...')
-
-    # TODO: move to def args with FastAPI Depend feature
-    player = auth.player_from_token(auth_token)
-    if player.current_battle_id != battle_id:
-        raise HTTPException(status_code=400, detail=f'{player.name} current battle is None, not {battle_id}!')
-
-    logger.debug(f'Player {player.id} is in battle {battle_id}!')
-
-    battle = process_pve_round(battle_id, player_move)
-    if battle.is_ended():
-        _ = record_player_pve(battle, player)
-
-    return PveBattleInfo.from_battle(battle)
-
-
 # PVE API
 
 class PveStart(BaseModel):
@@ -274,6 +163,15 @@ class PveBattle(BaseModel):
     pc_score: int
     rounds: list[PveRound]
     end: PveEnd | None = None
+
+
+def record_player_pve(battle: Battle, player: Player) -> Player:
+    player.pve_count += 1
+    player.current_battle_id = None
+    if battle.winner_id == player.id:
+        player.pve_won += 1
+    db.players.update(player)
+    return player
 
 
 def process_pve_battle(battle: Battle, player: Player) -> PveBattle:
@@ -362,6 +260,108 @@ async def get_all_players(password: str) -> list[Player]:
 async def get_all_battles(password: str) -> list[Battle]:
     check_admin_password(password)
     return db.battles.get_all()
+
+
+# [deprecated] PVE Battle API
+
+class BattleStart(BaseModel):
+    battle_id: str
+    enemy_id: str
+
+
+@app.post('/battles/pve/new', tags=['Deprecated'])
+@wrap_exceptions
+async def handle_new_pve_battle(
+        auth_token: str,
+        max_score: int = 1
+) -> BattleStart:
+    logger.debug(f'Creating new PVE battle for {auth_token}, max_score: {max_score}...')
+
+    # TODO: move to def args with FastAPI Depends feature
+    player = auth.player_from_token(auth_token)
+    if player.current_battle_id is not None:
+        raise HTTPException(status_code=400, detail='Already in battle!')
+    logger.debug(f'Player {player.id} is ready for a new battle!')
+
+    battle = create_pve(player_id=player.id, max_score=max_score)
+
+    # TODO: handle the case when it wasn't updated (so we don't have current_battle_id and may think there is no battle)
+    player.current_battle_id = battle.id
+    db.players.update(player)
+
+    logger.debug(f'New battle created: {battle.id}')
+
+    return BattleStart(enemy_id=battle.p2.id, battle_id=battle.id)
+
+
+class PveBattleRound(BaseModel):
+    player_move: Move
+    pc_move: Move
+    winner: str | None = None
+
+    @classmethod
+    def from_battle_round(cls, battle_round: BattleRound) -> 'PveBattleRound':
+        # TODO: refactor this
+        winner = None
+        if battle_round.winner_id is not None:
+            winner = 'pc' if battle_round.winner_id == 'pc' else 'player'
+        return cls(
+            player_move=battle_round.p1_move,
+            pc_move=battle_round.p2_move,
+            winner=winner
+        )
+
+
+class PveBattleResult(BaseModel):
+    winner: str
+    meta_earned: int = 0
+
+
+class PveBattleInfo(BaseModel):
+    player_score: int
+    pc_score: int
+    rounds: list[PveBattleRound]
+    result: PveBattleResult | None = None
+
+    @classmethod
+    def from_battle(cls, battle: Battle) -> 'PveBattleInfo':
+        # TODO: refactor this
+        result = None
+        if battle.winner_id is not None:
+            winner = 'pc' if battle.winner_id == 'pc' else 'player'
+            result = PveBattleResult(
+                winner=winner,
+                meta_earned=settings.pve_meta_reward_amount if winner == 'player' else 0
+            )
+        return cls(
+            player_score=battle.p1.score,
+            pc_score=battle.p2.score,
+            rounds=[PveBattleRound.from_battle_round(r) for r in battle.rounds],
+            result=result
+        )
+
+
+@app.post('/battles/pve/round', tags=['Deprecated'])
+@wrap_exceptions
+async def handle_pve_battle_round(
+        auth_token: str,
+        battle_id: str,
+        player_move: Move
+) -> PveBattleInfo:
+    logger.debug(f'Processing PVE round for {auth_token}, battle: {battle_id}, move: {player_move}...')
+
+    # TODO: move to def args with FastAPI Depend feature
+    player = auth.player_from_token(auth_token)
+    if player.current_battle_id != battle_id:
+        raise HTTPException(status_code=400, detail=f'{player.name} current battle is None, not {battle_id}!')
+
+    logger.debug(f'Player {player.id} is in battle {battle_id}!')
+
+    battle = process_pve_round(battle_id, player_move)
+    if battle.is_ended():
+        _ = record_player_pve(battle, player)
+
+    return PveBattleInfo.from_battle(battle)
 
 
 if __name__ == '__main__':
