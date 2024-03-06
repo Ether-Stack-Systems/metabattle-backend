@@ -66,6 +66,9 @@ class AuthVerificationCode(BaseModel):
 @app.post('/auth/verify', tags=['Auth'])
 @wrap_exceptions
 async def handle_auth_verification(algo_address: str) -> AuthVerificationCode:
+    # TODO: implement FastAPI middleware for logging
+    logger.debug(f'Verifying {algo_address}...')
+
     verification = auth.get_verification(algo_address)
     return AuthVerificationCode(
         verification_code=verification.verification_code,
@@ -84,6 +87,8 @@ async def handle_auth_token(
         algo_address: str,
         verification_txid: str
 ) -> AuthToken:
+    logger.debug(f'Getting token for {algo_address}, txid: {verification_txid}...')
+
     auth_token = auth.get_auth_token(algo_address, verification_txid)
     return AuthToken(
         access_token=auth_token,
@@ -104,16 +109,21 @@ async def handle_new_pve(
         auth_token: str,
         max_score: int = 1
 ) -> BattleStart:
+    logger.debug(f'Creating new PVE battle for {auth_token}, max_score: {max_score}...')
+
     # TODO: move to def args with FastAPI Depends feature
     player = auth.player_from_token(auth_token)
     if player.current_battle_id is not None:
         raise HTTPException(status_code=400, detail='Already in battle!')
+    logger.debug(f'Player {player.id} is ready for a new battle!')
 
     battle = create_pve(player_id=player.id, max_score=max_score)
 
     # TODO: handle the case when it wasn't updated (so we don't have current_battle_id and may think there is no battle)
     player.current_battle_id = battle.id
     db.players.update(player)
+
+    logger.debug(f'New battle created: {battle.id}')
 
     return BattleStart(enemy_id=battle.p2.id, battle_id=battle.id)
 
@@ -183,10 +193,14 @@ async def handle_pve_round(
         battle_id: str,
         player_move: Move
 ) -> PveBattle:
+    logger.debug(f'Processing PVE round for {auth_token}, battle: {battle_id}, move: {player_move}...')
+
     # TODO: move to def args with FastAPI Depend feature
     player = auth.player_from_token(auth_token)
     if player.current_battle_id != battle_id:
         raise HTTPException(status_code=400, detail=f'{player.name} current battle is None, not {battle_id}!')
+
+    logger.debug(f'Player {player.id} is in battle {battle_id}!')
 
     battle = process_pve_round(battle_id, player_move)
     if battle.is_ended():
