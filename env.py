@@ -2,7 +2,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    service_name: str = 'metabattle'
+    service_name: str
 
     jwt_secret_key: str
     admin_password: str
@@ -10,8 +10,8 @@ class Settings(BaseSettings):
     server_port: int = 5000
     workers_num: int = 1
 
-    mongodb_host: str = 'localhost'
-    mongodb_port: int = 27017
+    mongodb_host: str
+    mongodb_port: int
 
     algo_mnemonic: str
     algod_address: str
@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     airtable_base_id: str
     airtable_table_name: str
 
-    # game settings TODO: different settings class
+    # TODO: different game settings class
     pve_meta_reward_amount: float = 1
 
     model_config = SettingsConfigDict(env_file='.env', env_file_encoding='utf-8')
