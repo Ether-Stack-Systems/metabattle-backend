@@ -63,6 +63,10 @@ def player_from_token(token: str) -> Player:
     return player
 
 
+def verify_token(token: str) -> None:
+    _ = player_from_token(token)
+
+
 def get_verification(algo_address: str) -> AuthVerification:
     active_verification = db.auth_verifications.get_one(algo_address=algo_address, sign_txid=None)
     if active_verification is None:

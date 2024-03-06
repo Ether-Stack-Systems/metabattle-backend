@@ -103,6 +103,23 @@ class BattleStart(BaseModel):
     enemy_id: str
 
 
+@app.get('/battle/', tags=['Battle'])
+@wrap_exceptions
+async def handle_get_battle(battle_id: str) -> Battle | None:
+    return db.battles.get_by_primary_key(battle_id)
+
+
+@app.get('/battle/current', tags=['Battle'])
+@wrap_exceptions
+async def handle_get_current_battle(auth_token: str) -> Battle | None:
+    player = auth.player_from_token(auth_token)
+    if player.current_battle_id is None:
+        return None
+    return db.battles.get_by_primary_key(player.current_battle_id)
+
+
+# PVE API
+
 @app.post('/battles/pve/new', tags=['PVE'])
 @wrap_exceptions
 async def handle_new_pve(
