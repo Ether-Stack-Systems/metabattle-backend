@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from jose import jwt
 
 from api import db
+from api.blockchain import nfdomains
 from api.db import Player, AuthVerification
 from api.util import get_uuid
 from env import settings
@@ -37,16 +38,20 @@ def decode_jwt_token(token: str) -> JwtPayload:
     return JwtPayload.from_dict(payload_dict)
 
 
-def generate_jwt_token(algo_address: str) -> str:
+def get_or_create_player(algo_address: str) -> Player:
     player = db.players.get_by_primary_key(algo_address, throw_ex=False)
     if player is None:
-        player = Player(id=algo_address, name=algo_address)
+        player_nfd = nfdomains.get_address_domain(algo_address)
+        player = Player(id=algo_address, name=player_nfd or algo_address)
         db.players.create(player)
+    return player
 
+
+def generate_jwt_token(algo_address: str) -> str:
+    player = get_or_create_player(algo_address)
     payload = JwtPayload(player_id=player.id, timestamp=int(time.time()))
     player.auth_token = jwt.encode(payload.to_dict(), settings.jwt_secret_key, algorithm=ALGORITHM)
     db.players.update(player)
-
     return player.auth_token
 
 

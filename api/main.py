@@ -216,10 +216,17 @@ async def handle_pve_round(
 
 # PLAYER API
 
+@app.get('/player/', tags=['Player'])
+@wrap_exceptions
+async def handle_get_player(auth_token: str) -> Player:
+    player = auth.player_from_token(auth_token)
+    return player
+
+
 @app.get('/player/metapunks', tags=['Player'])
 @wrap_exceptions
-async def handle_player_metapunks(address: str) -> list[MetapunkInfo]:
-    return get_wallet_metapunks(address)
+async def handle_get_player_metapunks(player_id: str) -> list[MetapunkInfo]:
+    return get_wallet_metapunks(player_id)
 
 
 # ADMIN API
