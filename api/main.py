@@ -1,4 +1,6 @@
 import logging
+import traceback
+from functools import wraps
 
 import uvicorn
 from pydantic import BaseModel
@@ -17,7 +19,8 @@ from env import settings
 
 app = FastAPI(
     title='MetaBattle API',
-    version='0.3.2'
+    version='0.3.2',
+    debug=True
 )
 app.add_middleware(
     CORSMiddleware,
@@ -44,7 +47,23 @@ class AuthVerificationCode(BaseModel):
     verification_code: str
 
 
+def wrap_exceptions(func):
+    @wraps(func)
+    async def wrapper(*args, **kwargs):
+        try:
+            return await func(*args, **kwargs)
+        except HTTPException:
+            raise
+        except Exception as e:
+            full_traceback = traceback.format_exc()
+            msg = f'{e}\n{full_traceback}'
+            logger.error(msg)
+            raise HTTPException(status_code=420, detail=f'Internal Error: {msg}')
+    return wrapper
+
+
 @app.post('/auth/verify', tags=['Auth'])
+@wrap_exceptions
 async def handle_auth_verification(algo_address: str) -> AuthVerificationCode:
     verification = auth.get_verification(algo_address)
     return AuthVerificationCode(
@@ -59,6 +78,7 @@ class AuthToken(BaseModel):
 
 
 @app.post('/auth/token', tags=['Auth'])
+@wrap_exceptions
 async def handle_auth_token(
         algo_address: str,
         verification_txid: str
@@ -86,6 +106,7 @@ class BattleStart(BaseModel):
 
 
 @app.post('/battles/pve/new', tags=['PVE'])
+@wrap_exceptions
 async def handle_new_pve(
         auth_token: str,
         max_score: int = 1
@@ -182,6 +203,7 @@ def record_player_pve(battle: Battle, player: Player) -> Player:
 
 
 @app.post('/battles/pve/round', tags=['PVE'])
+@wrap_exceptions
 async def handle_pve_round(
         auth_token: str,
         battle_id: str,
@@ -209,6 +231,7 @@ async def handle_pve_round(
 # PLAYER API
 
 @app.get('/player/metapunks', tags=['Player'])
+@wrap_exceptions
 async def handle_player_metapunks(address: str) -> list[MetapunkInfo]:
     return get_wallet_metapunks(address)
 
@@ -221,12 +244,14 @@ def check_admin_password(password: str) -> None:
 
 
 @app.get('/admin/players', tags=['Admin'])
+@wrap_exceptions
 async def handle_get_players(password: str) -> list[Player]:
     check_admin_password(password)
     return db.players.get_all()
 
 
 @app.get('/admin/battles', tags=['Admin'])
+@wrap_exceptions
 async def handle_get_battles(password: str) -> list[Battle]:
     check_admin_password(password)
     return db.battles.get_all()
