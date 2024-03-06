@@ -1,5 +1,6 @@
 import logging
 import traceback
+from enum import Enum
 from functools import wraps
 
 import uvicorn
@@ -216,12 +217,17 @@ async def handle_pve_battle_round(
 
 # PVE API
 
+class PveStart(BaseModel):
+    battle_id: str
+    max_score: int
+
+
 @app.post('/pve/start', tags=['PVE'])
 @wrap_exceptions
 async def handle_pve_start(
         auth_token: str,
         # meta_bet: float | None = None
-) -> BattleStart:
+) -> PveStart:
     # TODO: implement betting
     meta_bet = None
 
@@ -239,51 +245,61 @@ async def handle_pve_start(
 
     logger.debug(f'New PVE battle created: {battle.id}')
 
-    return BattleStart(enemy_id=PC_ID, battle_id=battle.id)
+    return PveStart(battle_id=battle.id, max_score=battle.max_score)
+
+
+class RoundResult(str, Enum):
+    WIN = 'win'
+    LOSE = 'lose'
+    DRAW = 'draw'
 
 
 class PveRound(BaseModel):
-    player_move: Move
+    move: Move
     pc_move: Move
-    winner_id: str | None = None
+    result: RoundResult
 
     @classmethod
     def from_battle_round(cls, battle_round: BattleRound) -> 'PveRound':
+        if battle_round.winner_id is None:
+            result = RoundResult.DRAW
+        else:
+            result = RoundResult.LOSE if battle_round.winner_id == PC_ID else RoundResult.WIN
         return cls(
-            player_move=battle_round.p1_move,
+            move=battle_round.p1_move,
             pc_move=battle_round.p2_move,
-            winner_id=battle_round.winner_id
+            result=result
         )
 
 
-class PveResult(BaseModel):
-    winner_id: str
+class PveEnd(BaseModel):
+    result: RoundResult
     meta_earned: float | None = None
 
 
 class PveBattle(BaseModel):
-    player_score: int
+    score: int
     pc_score: int
     rounds: list[PveRound]
-    result: PveResult | None = None
+    end: PveEnd | None = None
 
 
 def process_pve_battle(battle: Battle, player: Player) -> PveBattle:
-    result = None
+    end = None
     if battle.is_ended():
         _ = record_player_pve(battle, player)
         meta_earned = None
         if battle.winner_id == player.id:
             meta_earned = rewards.pay_meta(player, battle).amount
-        result = PveResult(
-            winner_id=battle.winner_id,
+        end = PveEnd(
+            result=RoundResult.WIN if battle.winner_id == player.id else RoundResult.LOSE,
             meta_earned=meta_earned
         )
     return PveBattle(
-        player_score=battle.p1.score,
+        score=battle.p1.score,
         pc_score=battle.p2.score,
         rounds=[PveRound.from_battle_round(r) for r in battle.rounds],
-        result=result
+        end=end
     )
 
 
@@ -292,15 +308,15 @@ def process_pve_battle(battle: Battle, player: Player) -> PveBattle:
 async def handle_pve_round(
         auth_token: str,
         battle_id: str,
-        player_move: Move
+        move: Move
 ) -> PveBattle:
     # TODO: move to def args with FastAPI Depend feature
     player = auth.player_from_token(auth_token)
     if player.current_battle_id != battle_id:
         raise HTTPException(status_code=400, detail=f'{player.name} current battle is None, not {battle_id}!')
-    logger.debug(f'PVE round for user {player.id}, battle {battle_id}, player_move = {player_move}.')
+    logger.debug(f'PVE round for user {player.id}, battle {battle_id}, player_move = {move}.')
 
-    battle = process_pve_round(battle_id, player_move)
+    battle = process_pve_round(battle_id, move)
     return process_pve_battle(battle, player)
 
 
