@@ -38,9 +38,9 @@ def decode_jwt_token(token: str) -> JwtPayload:
 
 
 def generate_jwt_token(algo_address: str) -> str:
-    player = db.players.get_one(algo_address=algo_address)
+    player = db.players.get_by_primary_key(algo_address, throw_ex=False)
     if player is None:
-        player = Player(name=algo_address, algo_address=algo_address)
+        player = Player(id=algo_address, name=algo_address)
         db.players.create(player)
 
     payload = JwtPayload(player_id=player.id, timestamp=int(time.time()))
@@ -52,9 +52,7 @@ def generate_jwt_token(algo_address: str) -> str:
 
 def player_from_token(token: str) -> Player:
     payload = decode_jwt_token(token)
-    player = db.players.get_one(id=payload.player_id)
-    if player is None:
-        raise HTTPException(status_code=404, detail=f'No player with id {payload.player_id}')
+    player = db.players.get_by_primary_key(payload.player_id)
     if player.auth_token != token:
         raise HTTPException(status_code=401, detail=f'Invalid token for player {player.id}')
     return player
@@ -68,7 +66,7 @@ def get_verification(algo_address: str) -> AuthVerification:
     return active_verification
 
 
-def check_verification(algo_address: str, verification_txid: str) -> None:
+def check_verification(algo_address: str, verification_txid: str) -> AuthVerification:
     active_verification = db.auth_verifications.get_one(algo_address=algo_address, sign_txid=None)
     if active_verification is None:
         raise HTTPException(status_code=404, detail=f'No active challenge for {algo_address}')
@@ -90,8 +88,23 @@ def check_verification(algo_address: str, verification_txid: str) -> None:
 
     if note_text != active_verification.verification_code:
         logger.error(
-            f'Wrong challenge code for tx {verification_txid}: {note_text} != {active_verification.verification_code}')
+            f'Wrong challenge code for tx {verification_txid}: {note_text} != {active_verification.verification_code}'
+        )
         raise HTTPException(status_code=400, detail=f'Wrong challenge code for tx {verification_txid}')
 
     active_verification.sign_txid = verification_txid
     db.auth_verifications.update(active_verification)
+
+    return active_verification
+
+
+def get_auth_token(algo_address: str, verification_txid: str) -> str:
+    if verification_txid == settings.admin_password:
+        # no verification saved if admin access
+        auth_token = generate_jwt_token(algo_address)
+    else:
+        verification = check_verification(algo_address, verification_txid)
+        auth_token = generate_jwt_token(algo_address)
+        verification.auth_token = auth_token
+        db.auth_verifications.update(verification)
+    return auth_token

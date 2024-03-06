@@ -13,6 +13,7 @@ class AuthVerification(BaseEntity['AuthVerification']):
     algo_address: str
     verification_code: str
     sign_txid: str | None = None
+    auth_token: str | None = None
 
     id: str = field(default_factory=get_uuid)
     created: datetime = field(default_factory=datetime.now)
@@ -22,7 +23,7 @@ class AuthVerification(BaseEntity['AuthVerification']):
 @dataclass_json
 @dataclass
 class Player(BaseEntity['Player']):
-    algo_address: str
+    id: str
     name: str | None = None
 
     auth_token: str | None = None
@@ -33,14 +34,12 @@ class Player(BaseEntity['Player']):
 
     created: datetime = field(default_factory=datetime.now)
     updated: datetime = field(default_factory=datetime.now)
-    id: str = field(default_factory=get_uuid)
 
 
 @dataclass_json
 @dataclass
 class MetaReward(BaseEntity['MetaReward']):
     player_id: str
-    address: str
     amount: float
     battle_id: str
     txid: str | None = None

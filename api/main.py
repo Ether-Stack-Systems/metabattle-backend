@@ -19,7 +19,7 @@ from env import settings
 
 app = FastAPI(
     title='MetaBattle API',
-    version='0.3.2',
+    version='0.3.4',
     debug=True
 )
 app.add_middleware(
@@ -42,11 +42,6 @@ logging.getLogger('connectionpool').setLevel(logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-class AuthVerificationCode(BaseModel):
-    algo_address: str
-    verification_code: str
-
-
 def wrap_exceptions(func):
     @wraps(func)
     async def wrapper(*args, **kwargs):
@@ -60,6 +55,13 @@ def wrap_exceptions(func):
             logger.error(msg)
             raise HTTPException(status_code=420, detail=f'Internal Error: {msg}')
     return wrapper
+
+
+# AUTH API
+
+class AuthVerificationCode(BaseModel):
+    algo_address: str
+    verification_code: str
 
 
 @app.post('/auth/verify', tags=['Auth'])
@@ -83,16 +85,9 @@ async def handle_auth_token(
         algo_address: str,
         verification_txid: str
 ) -> AuthToken:
-    if verification_txid != settings.admin_password:
-        # VERIFY CODE IF NOT ADMIN CODE
-        try:
-            auth.check_verification(algo_address, verification_txid)
-        except Exception as e:
-            logger.exception(e)
-            raise HTTPException(status_code=401, detail=str(e))
-
+    auth_token = auth.get_auth_token(algo_address, verification_txid)
     return AuthToken(
-        access_token=auth.generate_jwt_token(algo_address),
+        access_token=auth_token,
         token_type='bearer'
     )
 
@@ -102,7 +97,6 @@ async def handle_auth_token(
 class BattleStart(BaseModel):
     battle_id: str
     enemy_id: str
-    location_id: str = 'хз будет вообще это поле или нет, но в этом объекте точно ещё что-то будет, так что для примера'
 
 
 @app.post('/battles/pve/new', tags=['PVE'])
@@ -119,8 +113,8 @@ async def handle_new_pve(
     battle = create_pve(player_id=player.id, max_score=max_score)
 
     # TODO: handle the case when it wasn't updated (so we don't have current_battle_id and may think there is no battle)
-    # player.current_battle_id = battle.id
-    # db.players.update(player)
+    player.current_battle_id = battle.id
+    db.players.update(player)
 
     return BattleStart(enemy_id=battle.p2.id, battle_id=battle.id)
 
@@ -175,14 +169,13 @@ class PveBattle(BaseModel):
 def pay_meta_reward(player: Player, battle_id: str) -> MetaReward:
     reward = MetaReward(
         player_id=player.id,
-        address=player.algo_address,
         battle_id=battle_id,
         amount=settings.pve_meta_reward_amount
     )
     db.meta_rewards.create(reward)
 
     try:
-        reward.txid = send_meta_token(player.algo_address, reward.amount, note=f'Good battle, {player.name}!')
+        reward.txid = send_meta_token(player.id, reward.amount, note=f'Good battle, {player.name}!')
         if reward.txid is not None:
             db.meta_rewards.update(reward)
     except Exception as e:
@@ -211,17 +204,10 @@ async def handle_pve_round(
 ) -> PveBattle:
     # TODO: move to def args with FastAPI Depend feature
     player = auth.player_from_token(auth_token)
-    # if player.current_battle_id is None:
-    #     raise HTTPException(status_code=400, detail=f'No active battle for player {player.name}!')
+    if player.current_battle_id != battle_id:
+        raise HTTPException(status_code=400, detail=f'{player.name} current battle is None, not {battle_id}!')
 
-    # battle = process_pve_round(player.current_battle_id, player_move)
     battle = process_pve_round(battle_id, player_move)
-    # if battle is None:
-    #     # rare inconsistent case but ...
-    #     player.current_battle_id = None
-    #     db.players.update(player)
-    #     raise HTTPException(status_code=400, detail=f'No active battle for player {player.name}!')
-
     if battle.is_ended():
         _ = record_player_pve(battle, player)
 
