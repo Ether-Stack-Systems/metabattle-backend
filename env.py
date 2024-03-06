@@ -28,6 +28,7 @@ class Settings(BaseSettings):
 
     # TODO: different game settings class
     pve_meta_reward_amount: float = 1
+    pve_max_score: int = 2
 
     model_config = SettingsConfigDict(env_file='.env', env_file_encoding='utf-8')
 

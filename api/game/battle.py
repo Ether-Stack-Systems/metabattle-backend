@@ -2,11 +2,12 @@ from api import db
 from api.game.model import Battle, BattlePlayer, BattleRound, Move, get_winner_id
 
 
-def create_battle(p1_id: str, p2_id: str, max_score: int = 1) -> Battle:
+def create_battle(p1_id: str, p2_id: str, max_score: int = 1, meta_bet: float | None = None) -> Battle:
     battle = Battle(
         p1=BattlePlayer(id=p1_id),
         p2=BattlePlayer(id=p2_id),
-        max_score=max_score
+        max_score=max_score,
+        meta_bet=meta_bet
     )
     db.battles.create(battle)
     return battle
@@ -33,10 +34,10 @@ def update_battle(battle: Battle, round: BattleRound) -> Battle:
     return battle
 
 
-def process_battle_round(battle_id: str, p1_move: Move, p2_move: Move) -> Battle | None:
+def process_battle_round(battle_id: str, p1_move: Move, p2_move: Move) -> Battle:
     battle = db.battles.get_by_primary_key(battle_id)
     if battle.winner_id is not None:
-        return None
+        raise ValueError(f'Battle {battle_id} is already finished')
 
     round = get_round(battle.p1.id, p1_move, battle.p2.id, p2_move)
     battle = update_battle(battle, round)

@@ -8,9 +8,6 @@ from api.classes.base_entity import BaseEntity
 from api.util import get_uuid
 
 
-PC_ID = 'pc'
-
-
 class Move(str, Enum):
     ROCK = 'rock'
     PAPER = 'paper'
@@ -75,7 +72,8 @@ class BattlePlayer:
 class Battle(BaseEntity['Battle']):
     p1: BattlePlayer
     p2: BattlePlayer
-    max_score: int = 1
+    max_score: int
+    meta_bet: float | None = None
 
     rounds: list[BattleRound] = field(default_factory=list)
 

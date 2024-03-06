@@ -2,18 +2,24 @@ import logging
 
 from api import db
 from api.blockchain.meta_token import send_meta_token
+from api.game.model import Battle
 from api.model import Player, MetaReward
 from env import settings
-
 
 logger = logging.getLogger(__name__)
 
 
-def pay_meta(player: Player, battle_id: str) -> MetaReward:
+def pay_meta(player: Player, battle: Battle) -> MetaReward:
+    if battle.meta_bet is None:
+        meta_amount = settings.pve_meta_reward_amount
+    else:
+        # TODO: take fee
+        meta_amount = battle.meta_bet * 2
+
     reward = MetaReward(
         player_id=player.id,
-        battle_id=battle_id,
-        amount=settings.pve_meta_reward_amount
+        battle_id=battle.id,
+        amount=meta_amount
     )
     db.meta_rewards.create(reward)
 
