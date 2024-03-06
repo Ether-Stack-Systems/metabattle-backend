@@ -8,12 +8,11 @@ from pydantic import BaseModel
 from fastapi import FastAPI, HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
-from api import auth, db
+from api import auth, db, rewards
 from api.game.model import Move, Battle, BattleRound
 from api.game.pve import create_pve, process_pve_round
-from api.meta_token import send_meta_token
 from api.metapunks import MetapunkInfo, get_wallet_metapunks
-from api.model import Player, MetaReward
+from api.model import Player
 from env import settings
 
 
@@ -166,30 +165,12 @@ class PveBattle(BaseModel):
         )
 
 
-def pay_meta_reward(player: Player, battle_id: str) -> MetaReward:
-    reward = MetaReward(
-        player_id=player.id,
-        battle_id=battle_id,
-        amount=settings.pve_meta_reward_amount
-    )
-    db.meta_rewards.create(reward)
-
-    try:
-        reward.txid = send_meta_token(player.id, reward.amount, note=f'Good battle, {player.name}!')
-        if reward.txid is not None:
-            db.meta_rewards.update(reward)
-    except Exception as e:
-        logger.error(f'Failed to send META reward, but it saved in DB. Error: {e}', exc_info=True)
-
-    return reward
-
-
 def record_player_pve(battle: Battle, player: Player) -> Player:
     player.pve_count += 1
     player.current_battle_id = None
     if battle.winner_id == player.id:
         player.pve_won += 1
-        pay_meta_reward(player, battle.id)
+        rewards.pay_meta(player, battle.id)
     db.players.update(player)
 
     return player
