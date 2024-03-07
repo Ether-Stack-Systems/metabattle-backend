@@ -1,6 +1,5 @@
 import logging
 import traceback
-from enum import Enum
 from functools import wraps
 
 import uvicorn
@@ -10,15 +9,16 @@ from fastapi import FastAPI, HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
 from api import auth, db, rewards
-from api.game.model import Move, Battle, BattleRound
+from api.game.model import Move, Battle, BattleRound, RoundResult
 from api.game.pve import create_pve, process_pve_round, PC_ID
 from api.metapunks import MetapunkInfo, get_wallet_metapunks
 from api.model import Player
+from api.rewards import save_bet
 from env import settings
 
 app = FastAPI(
     title='MetaBattle API',
-    version='0.4.1',
+    version='0.4.4',
     debug=True
 )
 app.add_middleware(
@@ -50,9 +50,8 @@ def wrap_exceptions(func):
             raise
         except Exception as e:
             full_traceback = traceback.format_exc()
-            msg = f'{e}\n{full_traceback}'
-            logger.error(msg)
-            raise HTTPException(status_code=420, detail=f'Internal Error: {msg}')
+            logger.error(full_traceback)
+            raise HTTPException(status_code=420, detail=f'Internal Error: {e}')
     return wrapper
 
 
@@ -103,36 +102,46 @@ class PveStart(BaseModel):
     max_score: int
 
 
+class MetaBetInfo(BaseModel):
+    amount: float
+    transfer_txid: str
+
+
+class PveParams(BaseModel):
+    meta_bet: MetaBetInfo | None = None
+
+
 @app.post('/pve/start', tags=['PVE'])
 @wrap_exceptions
 async def start_new_pve_battle(
         auth_token: str,
-        # meta_bet: float | None = None
+        params: PveParams | None = None
 ) -> PveStart:
-    # TODO: implement betting
-    meta_bet = None
-
     # TODO: move to def args with FastAPI Depends feature
     player = auth.player_from_token(auth_token)
     if player.current_battle_id is not None:
         raise HTTPException(status_code=400, detail='Already in battle!')
-    logger.debug(f'New PVE battle for {player.id}, meta_bet = {meta_bet}.')
+    logger.debug(f'New PVE battle for {player.id}, params = {params}.')
 
-    battle = create_pve(player_id=player.id, meta_bet=meta_bet, max_score=settings.pve_max_score)
+    meta_bet = None if params is None else params.meta_bet
+    if meta_bet is not None:
+        save_bet(player, meta_bet.amount, meta_bet.transfer_txid)
+
+    battle = create_pve(
+        player_id=player.id,
+        meta_bet=None if meta_bet is None else meta_bet.amount,
+        max_score=settings.pve_max_score
+    )
 
     # TODO: handle the case when it wasn't updated (so we don't have current_battle_id and may think there is no battle)
     player.current_battle_id = battle.id
     db.players.update(player)
 
+    # TODO: update DB bet with battle_id
+
     logger.debug(f'New PVE battle created: {battle.id}')
 
     return PveStart(battle_id=battle.id, max_score=battle.max_score)
-
-
-class RoundResult(str, Enum):
-    WIN = 'win'
-    LOSE = 'lose'
-    DRAW = 'draw'
 
 
 class PveRound(BaseModel):

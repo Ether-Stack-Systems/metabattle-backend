@@ -8,6 +8,7 @@ from typing import TypeVar, Generic, Any
 EntityT = TypeVar('EntityT', bound='BaseEntity')
 
 
+# TODO: use BaseEntity (how it works now lol?)
 @dataclass
 class DbManager(Generic[EntityT]):
     name: str

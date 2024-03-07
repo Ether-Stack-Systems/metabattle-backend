@@ -47,3 +47,16 @@ class MetaReward(BaseEntity['MetaReward']):
     created: datetime = field(default_factory=datetime.now)
     updated: datetime = field(default_factory=datetime.now)
     id: str = field(default_factory=get_uuid)
+
+
+@dataclass_json
+@dataclass
+class MetaBet(BaseEntity['MetaBet']):
+    player_id: str
+    amount: float
+    txid: str
+    battle_id: str | None = None
+
+    created: datetime = field(default_factory=datetime.now)
+    updated: datetime = field(default_factory=datetime.now)
+    id: str = field(default_factory=get_uuid)

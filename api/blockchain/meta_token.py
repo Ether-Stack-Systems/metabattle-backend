@@ -1,40 +1,32 @@
 import logging
 
-from algosdk import mnemonic, account, transaction
-from algosdk.v2client.algod import AlgodClient
+from algosdk import transaction
 
-from env import settings
-
+from api.blockchain import algod_client, treasury_address, treasury_private_key, indexer_client
+from api.classes import MetaException
 
 META_DECIMALS = 6
+META_MULTIPLIER = 10 ** META_DECIMALS
 META_ASA_ID = 712012773
 
-
-algod_client = AlgodClient(settings.algod_token, settings.algod_address,
-                           headers={
-                               'User-Agent': 'py-algorand-sdk',
-                               'X-API-Key': settings.algod_token
-                           })
-private_key = mnemonic.to_private_key(settings.algo_mnemonic)
-public_key = account.address_from_private_key(private_key)
 
 logger = logging.getLogger(__name__)
 
 
-def send_meta_token(address: str, amount: float, note: str | None = None) -> str | None:
+def send(address: str, amount: float, note: str | None = None) -> str | None:
     logger.info(f'Sending {amount} META to {address}!')
     amount_micros = int(amount * (10 ** META_DECIMALS))
 
     params = algod_client.suggested_params()
     unsigned_txn = transaction.AssetTransferTxn(
-        sender=public_key,
+        sender=treasury_address,
         sp=params,
         receiver=address,
         amt=amount_micros,
         index=META_ASA_ID,
         note=note
     )
-    signed_txn = unsigned_txn.sign(private_key)
+    signed_txn = unsigned_txn.sign(treasury_private_key)
     txid = algod_client.send_transaction(signed_txn)
 
     try:
@@ -43,3 +35,34 @@ def send_meta_token(address: str, amount: float, note: str | None = None) -> str
     except Exception as e:
         logger.error(e, exc_info=True)
         return None
+
+
+def verify_transfer(sender: str, receiver: str, txid: str, amount: float) -> None:
+    try:
+        data = indexer_client.transaction(txid=txid)
+    except Exception as e:
+        raise MetaException(f'Failed to get tx {txid} from indexer: {e}')
+
+    tx = data.get('transaction')
+    if tx is None:
+        raise MetaException(f'No tx with id {txid}!')
+
+    tx_info = tx.get('asset-transfer-transaction')
+    if tx_info is None:
+        raise MetaException(f'Tx {txid} is not an asset transfer!')
+
+    tx_sender = tx['sender']
+    tx_amount = tx_info['amount']
+    tx_receiver = tx_info['receiver']
+    tx_asa_id = tx_info['asset-id']
+
+    # TODO: use exact comparison
+    amount_micros = int(amount * META_MULTIPLIER)
+
+    if tx_sender == sender and tx_receiver == receiver and tx_amount == amount_micros and tx_asa_id == META_ASA_ID:
+        return
+
+    raise MetaException(
+        f'Invalid transfer: [{tx_sender} -> {tx_receiver}: {tx_amount} of asa_id={tx_asa_id} (txid: {txid})] != '
+        f'[{sender} -> {receiver}: {amount_micros} of asa_id={META_ASA_ID}]'
+    )

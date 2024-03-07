@@ -26,7 +26,7 @@ class RoundResult(str, Enum):
         return 1 if self == self.WIN else 0
 
 
-# move beats []
+# key move beats values [...]
 WIN_RULES = {
     Move.ROCK: [Move.SCISSORS, Move.LIZARD],
     Move.PAPER: [Move.ROCK, Move.SPOCK],

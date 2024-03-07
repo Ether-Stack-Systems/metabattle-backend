@@ -4,25 +4,17 @@ import time
 from dataclasses import dataclass
 
 import algosdk
-from algosdk.v2client import indexer, algod
 from dataclasses_json import dataclass_json
 from fastapi import HTTPException
 from jose import jwt
 
 from api import db
-from api.blockchain import nfdomains
+from api.blockchain import nfdomains, algod_client, indexer_client
 from api.db import Player, AuthVerification
 from api.util import get_uuid
 from env import settings
 
 ALGORITHM = 'HS256'
-indexer_client = indexer.IndexerClient(indexer_token=settings.algod_token,
-                                       indexer_address=settings.algo_indexer_address)
-algod_client = algod.AlgodClient(settings.algod_token, settings.algod_address,
-                                 headers={
-                                     'User-Agent': 'py-algorand-sdk',
-                                     'X-API-Key': settings.algod_token
-                                 })
 logger = logging.getLogger(__name__)
 
 

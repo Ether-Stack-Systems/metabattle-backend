@@ -6,7 +6,7 @@ from typing import Any, TypeVar, Generic, get_args
 EntityT = TypeVar('EntityT')
 
 
-# MUST be dataclass and dataclass_json
+# IMPLEMENTATIONS MUST be dataclass and dataclass_json
 class BaseEntity(Generic[EntityT]):
     @abstractmethod
     def id(self) -> str | int:

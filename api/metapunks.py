@@ -1,10 +1,9 @@
 import json
 from dataclasses import dataclass
 
-from algosdk.v2client import indexer
 from dataclasses_json import dataclass_json
 
-from env import settings
+from api.blockchain import indexer_client
 
 
 @dataclass_json
@@ -27,9 +26,6 @@ for id, metapunk_info in metapunks_json.items():
         metapunk_info['model_3d_url']
     )
     metapunk_by_id[short_info.asa_id] = short_info
-
-
-indexer_client = indexer.IndexerClient(indexer_token=settings.algod_token, indexer_address=settings.algo_indexer_address)
 
 
 def get_wallet_metapunks(address: str) -> list[MetapunkInfo]:
