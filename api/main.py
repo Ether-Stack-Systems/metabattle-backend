@@ -119,8 +119,9 @@ async def start_new_pve_battle(
 ) -> PveStart:
     # TODO: move to def args with FastAPI Depends feature
     player = auth.player_from_token(auth_token)
-    if player.current_battle_id is not None:
-        raise HTTPException(status_code=400, detail='Already in battle!')
+    # TODO: predicate "1 battle per user"
+    # if player.current_battle_id is not None:
+    #     raise HTTPException(status_code=400, detail='Already in battle!')
     logger.debug(f'New PVE battle for {player.id}, params = {params}.')
 
     meta_bet = None if params is None else params.meta_bet
@@ -211,8 +212,9 @@ async def process_pve_battle_round(
 ) -> PveBattle:
     # TODO: move to def args with FastAPI Depend feature
     player = auth.player_from_token(auth_token)
-    if player.current_battle_id != battle_id:
-        raise HTTPException(status_code=400, detail=f'{player.name} current battle is None, not {battle_id}!')
+    # TODO: predicate "1 battle per user"
+    # if player.current_battle_id != battle_id:
+    #     raise HTTPException(status_code=400, detail=f'{player.name} current battle is None, not {battle_id}!')
     logger.debug(f'PVE round for user {player.id}, battle {battle_id}, player_move = {move}.')
 
     battle = process_pve_round(battle_id, move)
