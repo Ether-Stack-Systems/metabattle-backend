@@ -19,10 +19,11 @@ metapunks_json = json.load(open('metapunks_list.json'))
 metapunk_by_id = {}
 
 for id, metapunk_info in metapunks_json.items():
+    punk_id = metapunk_info['punk_id']
     short_info = MetapunkInfo(
         metapunk_info['asset_id'],
         metapunk_info['name'],
-        metapunk_info['main_url'],
+        f'https://api.cometa.farm/images/metapunks/faces/{punk_id}.png',
         metapunk_info['model_3d_url']
     )
     metapunk_by_id[short_info.asa_id] = short_info
