@@ -8,9 +8,9 @@ from pydantic import BaseModel
 from fastapi import FastAPI, HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
-from api import auth, db, rewards
+from api import auth, db
 from api.game.model import Move, Battle, BattleRound, RoundResult
-from api.game.pve import create_pve, process_pve_round, PC_ID
+from api.game.pve import create_pve, PC_ID, process_pve_battle_by_id
 from api.metapunks import MetapunkInfo, get_wallet_metapunks
 from api.model import Player
 from api.rewards import save_bet
@@ -18,7 +18,7 @@ from env import settings
 
 app = FastAPI(
     title='MetaBattle API',
-    version='0.4.6',
+    version='0.4.7',
     debug=True
 )
 app.add_middleware(
@@ -170,6 +170,8 @@ class PveRound(BaseModel):
 class PveEnd(BaseModel):
     result: RoundResult
     meta_earned: float | None = None
+    score: int
+    pc_score: int
 
 
 class PveBattle(BaseModel):
@@ -177,30 +179,17 @@ class PveBattle(BaseModel):
     end: PveEnd | None = None
 
 
-def record_player_pve(battle: Battle, player: Player) -> Player:
-    player.pve_count += 1
-    player.current_battle_id = None
-    if battle.winner_id == player.id:
-        player.pve_won += 1
-    db.players.update(player)
-    return player
-
-
-def process_pve_battle(battle: Battle, player: Player) -> PveBattle:
+def build_pve_battle_response(battle: Battle) -> PveBattle:
+    rounds = [PveRound.from_battle_round(r) for r in battle.rounds]
     end = None
-    if battle.is_ended():
-        _ = record_player_pve(battle, player)
-        meta_earned = None
-        if battle.winner_id == player.id:
-            meta_earned = rewards.pay_meta(player, battle).amount
+    if battle.result is not None:
         end = PveEnd(
-            result=RoundResult.WIN if battle.winner_id == player.id else RoundResult.LOSE,
-            meta_earned=meta_earned
+            result=RoundResult.WIN if battle.winner_id == battle.p1_id else RoundResult.LOSE,
+            meta_earned=battle.result.meta_earned,
+            score=battle.rounds[-1].p1_score,
+            pc_score=battle.rounds[-1].p2_score
         )
-    return PveBattle(
-        rounds=[PveRound.from_battle_round(r) for r in battle.rounds],
-        end=end
-    )
+    return PveBattle(rounds=rounds, end=end)
 
 
 @app.post('/pve/round', tags=['PVE'])
@@ -212,13 +201,15 @@ async def process_pve_battle_round(
 ) -> PveBattle:
     # TODO: move to def args with FastAPI Depend feature
     player = auth.player_from_token(auth_token)
+
     # TODO: predicate "1 battle per user"
     # if player.current_battle_id != battle_id:
     #     raise HTTPException(status_code=400, detail=f'{player.name} current battle is None, not {battle_id}!')
+
     logger.debug(f'PVE round for user {player.id}, battle {battle_id}, player_move = {move}.')
 
-    battle = process_pve_round(battle_id, move)
-    return process_pve_battle(battle, player)
+    battle = process_pve_battle_by_id(battle_id, player, move)
+    return build_pve_battle_response(battle)
 
 
 # PLAYER API

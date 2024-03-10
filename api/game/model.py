@@ -26,6 +26,8 @@ class RoundResult(str, Enum):
         return 1 if self == self.WIN else 0
 
 
+ALL_MOVES = list(Move)
+
 # key move beats values [...]
 WIN_RULES = {
     Move.ROCK: [Move.SCISSORS, Move.LIZARD],
@@ -64,6 +66,15 @@ class BattleRound:
 
 @dataclass_json
 @dataclass
+class BattleResult:
+    winner_id: str
+    p1_score: int
+    p2_score: int
+    meta_earned: float | None = None
+
+
+@dataclass_json
+@dataclass
 class Battle(BaseEntity['Battle']):
     p1_id: str
     p2_id: str
@@ -71,12 +82,14 @@ class Battle(BaseEntity['Battle']):
     meta_bet: float | None = None
 
     rounds: list[BattleRound] = field(default_factory=list)
-
-    winner_id: str | None = None
+    result: BattleResult | None = None
 
     created: datetime = field(default_factory=datetime.now)
     updated: datetime = field(default_factory=datetime.now)
     id: str = field(default_factory=get_uuid)
 
-    def is_ended(self) -> bool:
-        return self.winner_id is not None
+    @property
+    def winner_id(self) -> str | None:
+        if self.result is not None:
+            return self.result.winner_id
+        return None
