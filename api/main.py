@@ -8,12 +8,11 @@ from pydantic import BaseModel
 from fastapi import FastAPI, HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
-from api import auth, db
-from api.blockchain import meta_token
+from api import auth, db, players, rewards
 from api.game.model import Move, Battle, BattleRound, RoundResult
 from api.game.pve import create_pve, PC_ID, process_pve_battle_by_id
 from api.metapunks import MetapunkInfo, get_wallet_metapunks
-from api.model import Player
+from api.model import Player, MetaReward
 from api.rewards import save_bet
 from env import settings
 
@@ -218,13 +217,7 @@ async def process_pve_battle_round(
 @app.get('/player/', tags=['Player'])
 @wrap_exceptions
 async def get_player_by_auth_token(auth_token: str) -> Player:
-    player = auth.player_from_token(auth_token)
-    if not player.meta_opted_in:
-        player.meta_opted_in = meta_token.is_opted_in(player.id)
-        if player.meta_opted_in:
-            db.players.update(player)
-
-    return player
+    return players.get_updated_from_token(auth_token)
 
 
 @app.get('/player/battle', tags=['Player'])
@@ -268,6 +261,20 @@ async def get_all_players(password: str) -> list[Player]:
 async def get_all_battles(password: str) -> list[Battle]:
     check_admin_password(password)
     return db.battles.get_all()
+
+
+@app.post('/player/resend_rewards')
+@wrap_exceptions
+async def resend_player_failed_rewards(password: str, player_id: str) -> list[MetaReward]:
+    check_admin_password(password)
+    player = db.players.get_by_primary_key(player_id)
+    player_rewards = db.meta_rewards.get_many(player_id=player_id, sent=False)
+    successful_rewards = []
+    for reward in player_rewards:
+        sent_reward = rewards.pay_reward(player, reward)
+        successful_rewards.append(sent_reward)
+
+    return successful_rewards
 
 
 if __name__ == '__main__':

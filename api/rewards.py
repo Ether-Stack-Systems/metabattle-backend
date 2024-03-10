@@ -10,6 +10,21 @@ from env import settings
 logger = logging.getLogger(__name__)
 
 
+def pay_reward(player: Player, meta_reward: MetaReward) -> MetaReward:
+    if not meta_token.is_opted_in(player.id):
+        logger.error(f'Not opted in for META, cannot pay META to {player.id}')
+        return meta_reward
+
+    try:
+        meta_reward.txid = meta_token.send(player.id, meta_reward.amount, note=f'Good battle, {player.name}!')
+        if meta_reward.txid is not None:
+            db.meta_rewards.update(meta_reward)
+    except Exception as e:
+        logger.error(f'Failed to send META reward, but it saved in DB. Error: {e}', exc_info=True)
+
+    return meta_reward
+
+
 def pay_meta(player: Player, battle: Battle) -> MetaReward:
     if battle.meta_bet is None:
         meta_amount = settings.pve_meta_reward_amount
@@ -29,14 +44,7 @@ def pay_meta(player: Player, battle: Battle) -> MetaReward:
     )
     db.meta_rewards.create(reward)
 
-    try:
-        reward.txid = meta_token.send(player.id, reward.amount, note=f'Good battle, {player.name}!')
-        if reward.txid is not None:
-            db.meta_rewards.update(reward)
-    except Exception as e:
-        logger.error(f'Failed to send META reward, but it saved in DB. Error: {e}', exc_info=True)
-
-    return reward
+    return pay_reward(player, reward)
 
 
 def save_bet(player: Player, amount: float, txid: str) -> MetaBet:
