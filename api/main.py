@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
 from api import auth, db
+from api.blockchain import meta_token
 from api.game.model import Move, Battle, BattleRound, RoundResult
 from api.game.pve import create_pve, PC_ID, process_pve_battle_by_id
 from api.metapunks import MetapunkInfo, get_wallet_metapunks
@@ -218,6 +219,11 @@ async def process_pve_battle_round(
 @wrap_exceptions
 async def get_player_by_auth_token(auth_token: str) -> Player:
     player = auth.player_from_token(auth_token)
+    if not player.meta_opted_in:
+        player.meta_opted_in = meta_token.is_opted_in(player.id)
+        if player.meta_opted_in:
+            db.players.update(player)
+
     return player
 
 

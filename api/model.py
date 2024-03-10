@@ -29,6 +29,8 @@ class Player(BaseEntity['Player']):
     auth_token: str | None = None
     current_battle_id: str | None = None
 
+    meta_opted_in: bool = False
+
     pve_count: int = 0
     pve_won: int = 0
 

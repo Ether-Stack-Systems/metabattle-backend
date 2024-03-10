@@ -66,3 +66,11 @@ def verify_transfer(sender: str, receiver: str, txid: str, amount: float) -> Non
         f'Invalid transfer: [{tx_sender} -> {tx_receiver}: {tx_amount} of asa_id={tx_asa_id} (txid: {txid})] != '
         f'[{sender} -> {receiver}: {amount_micros} of asa_id={META_ASA_ID}]'
     )
+
+
+def is_opted_in(address: str) -> bool:
+    account_info = algod_client.account_info(address)
+    for account in account_info.get('assets', []):
+        if account['asset-id'] == META_ASA_ID:
+            return True
+    return False
