@@ -34,7 +34,7 @@ def get_or_create_player(algo_address: str) -> Player:
     player = db.players.get_by_primary_key(algo_address, throw_ex=False)
     if player is None:
         player_nfd = nfdomains.get_address_domain(algo_address)
-        player = Player(id=algo_address, name=player_nfd or algo_address)
+        player = Player(id=algo_address, name=player_nfd)
         db.players.create(player)
     return player
 
