@@ -18,7 +18,7 @@ from env import settings
 
 app = FastAPI(
     title='MetaBattle API',
-    version='0.4.4',
+    version='0.4.6',
     debug=True
 )
 app.add_middleware(
@@ -148,6 +148,8 @@ async def start_new_pve_battle(
 class PveRound(BaseModel):
     move: Move
     pc_move: Move
+    score: int
+    pc_score: int
     result: RoundResult
 
     @classmethod
@@ -159,6 +161,8 @@ class PveRound(BaseModel):
         return cls(
             move=battle_round.p1_move,
             pc_move=battle_round.p2_move,
+            score=battle_round.p1_score,
+            pc_score=battle_round.p2_score,
             result=result
         )
 
@@ -169,8 +173,6 @@ class PveEnd(BaseModel):
 
 
 class PveBattle(BaseModel):
-    score: int
-    pc_score: int
     rounds: list[PveRound]
     end: PveEnd | None = None
 
@@ -196,8 +198,6 @@ def process_pve_battle(battle: Battle, player: Player) -> PveBattle:
             meta_earned=meta_earned
         )
     return PveBattle(
-        score=battle.p1.score,
-        pc_score=battle.p2.score,
         rounds=[PveRound.from_battle_round(r) for r in battle.rounds],
         end=end
     )

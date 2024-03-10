@@ -57,21 +57,16 @@ def get_winner_id(p1_id: str, p1_move: Move, p2_id: str, p2_move: Move) -> str |
 class BattleRound:
     p1_move: Move
     p2_move: Move
+    p1_score: int
+    p2_score: int
     winner_id: str | None = None
 
 
 @dataclass_json
 @dataclass
-class BattlePlayer:
-    id: str
-    score: int = 0
-
-
-@dataclass_json
-@dataclass
 class Battle(BaseEntity['Battle']):
-    p1: BattlePlayer
-    p2: BattlePlayer
+    p1_id: str
+    p2_id: str
     max_score: int
     meta_bet: float | None = None
 
