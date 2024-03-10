@@ -3,6 +3,7 @@ import logging
 from api import db
 from api.blockchain import treasury_address, meta_token
 from api.game.model import Battle
+from api.metapunks import get_wallet_metapunks
 from api.model import Player, MetaReward, MetaBet
 from env import settings
 
@@ -12,6 +13,11 @@ logger = logging.getLogger(__name__)
 def pay_meta(player: Player, battle: Battle) -> MetaReward:
     if battle.meta_bet is None:
         meta_amount = settings.pve_meta_reward_amount
+
+        # TODO: refactor, cache holder or not
+        player_metapunks = get_wallet_metapunks(player.id)
+        if len(player_metapunks) > 0:
+            meta_amount = meta_amount * 3
     else:
         # TODO: take fee
         meta_amount = battle.meta_bet * 2
