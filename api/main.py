@@ -272,7 +272,7 @@ async def get_all_battles(password: str) -> list[Battle]:
 
 class PlayerInfo(BaseModel):
     id: str
-    name: str
+    name: str | None = None
     pve_count: int
     pve_won: int
 
