@@ -1,5 +1,6 @@
 import logging
 import traceback
+from datetime import timedelta
 from functools import wraps
 
 import uvicorn
@@ -221,10 +222,45 @@ async def process_pve_battle_round(
 
 # PLAYER API
 
+
+class PlayerInfo(BaseModel):
+    id: str
+    name: str | None = None
+    meta_opted_in: bool
+    pve_count: int
+    pve_won: int
+    delay_before_next_pve_seconds: int | None = None
+
+
+ONE_DAY = timedelta(days=1)
+
+
 @app.get('/player/', tags=['Player'])
 @wrap_exceptions
-async def get_player_by_auth_token(auth_token: str) -> Player:
-    return players.get_updated_from_token(auth_token)
+async def get_player_by_auth_token(auth_token: str) -> PlayerInfo:
+    player = auth.player_from_token(auth_token)
+    if not player.meta_opted_in:
+        player.meta_opted_in = meta_token.is_opted_in(player.id)
+        if player.meta_opted_in:
+            db.players.update(player)
+
+    delay_before_next_pve = None
+    if player.pve_count > 50:
+        delay_before_next_pve = ONE_DAY
+    if player.name == 'metaground.algo':
+        delay_before_next_pve = timedelta(seconds=8)
+
+    return PlayerInfo(
+        id=player.id,
+        name=player.name,
+        meta_opted_in=player.meta_opted_in,
+        pve_count=player.pve_count,
+        pve_won=player.pve_won,
+        delay_before_next_pve_seconds=None if delay_before_next_pve is None else delay_before_next_pve.total_seconds()
+    )
+
+    # return players.get_updated_from_token(auth_token)
+
 
 
 @app.get('/player/battle', tags=['Player'])
@@ -282,6 +318,30 @@ async def resend_player_failed_rewards(password: str, player_id: str) -> list[Me
         successful_rewards.append(sent_reward)
 
     return successful_rewards
+
+
+class PlayerStats(BaseModel):
+    id: str
+    name: str | None = None
+    pve_count: int
+    pve_won: int
+
+
+@app.get('/pve/leaderboard', tags=['Admin'])
+@wrap_exceptions
+async def get_pve_leaderboard(password: str) -> list[PlayerStats]:
+    check_admin_password(password)
+    all_players = db.players.get_all()
+    player_infos = []
+    for player in all_players:
+        player_infos.append(PlayerStats(
+            id=player.id,
+            name=player.name,
+            pve_count=player.pve_count,
+            pve_won=player.pve_won
+        ))
+    player_infos = sorted(player_infos, key=lambda p: p.pve_won, reverse=True)
+    return player_infos
 
 
 if __name__ == '__main__':
