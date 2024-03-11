@@ -270,5 +270,29 @@ async def get_all_battles(password: str) -> list[Battle]:
     return db.battles.get_all()
 
 
+class PlayerInfo(BaseModel):
+    id: str
+    name: str
+    pve_count: int
+    pve_won: int
+
+
+@app.get('/pve/leaderboard', tags=['Admin'])
+@wrap_exceptions
+async def get_pve_leaderboard(password: str) -> list[PlayerInfo]:
+    check_admin_password(password)
+    all_players = db.players.get_all()
+    player_infos = []
+    for player in all_players:
+        player_infos.append(PlayerInfo(
+            id=player.id,
+            name=player.name,
+            pve_count=player.pve_count,
+            pve_won=player.pve_won
+        ))
+    player_infos = sorted(player_infos, key=lambda p: p.pve_won, reverse=True)
+    return player_infos
+
+
 if __name__ == '__main__':
     uvicorn.run('api.main:app', host='0.0.0.0', port=settings.server_port, workers=settings.workers_num)
