@@ -220,7 +220,7 @@ async def process_pve_battle_round(
 class PlayerInfo(BaseModel):
     id: str
     name: str | None = None
-    meta_opted_in: boolfix fix for
+    meta_opted_in: bool
     pve_count: int
     pve_won: int
     delay_before_next_pve_seconds: int | None = None
