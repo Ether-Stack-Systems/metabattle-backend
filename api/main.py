@@ -124,13 +124,20 @@ async def start_new_pve_battle(
     #     raise HTTPException(status_code=400, detail='Already in battle!')
     logger.debug(f'New PVE battle for {player.id}, params = {params}.')
 
-    meta_bet = None if params is None else params.meta_bet
-    if meta_bet is not None:
-        save_bet(player, meta_bet.amount, meta_bet.transfer_txid)
+    # TODO: uncomment when meta_bet is implemented
+    # meta_bet = None if params is None else params.meta_bet
+    # if meta_bet is not None:
+    #     save_bet(player, meta_bet.amount, meta_bet.transfer_txid)
+
+    # battle = create_pve(
+    #     player_id=player.id,
+    #     meta_bet=None if meta_bet is None else meta_bet.amount,
+    #     max_score=settings.pve_max_score
+    # )
 
     battle = create_pve(
         player_id=player.id,
-        meta_bet=None if meta_bet is None else meta_bet.amount,
+        meta_bet=None,
         max_score=settings.pve_max_score
     )
 
