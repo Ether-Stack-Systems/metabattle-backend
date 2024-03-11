@@ -1,5 +1,6 @@
 import logging
 import traceback
+from datetime import timedelta
 from functools import wraps
 
 import uvicorn
@@ -215,16 +216,40 @@ async def process_pve_battle_round(
 
 # PLAYER API
 
+
+class PlayerInfo(BaseModel):
+    id: str
+    name: str | None = None
+    meta_opted_in: bool
+    pve_count: int
+    pve_won: int
+    delay_before_next_pve: timedelta | None = None
+
+
+ONE_DAY = timedelta(days=1)
+
+
 @app.get('/player/', tags=['Player'])
 @wrap_exceptions
-async def get_player_by_auth_token(auth_token: str) -> Player:
+async def get_player_by_auth_token(auth_token: str) -> PlayerInfo:
     player = auth.player_from_token(auth_token)
     if not player.meta_opted_in:
         player.meta_opted_in = meta_token.is_opted_in(player.id)
         if player.meta_opted_in:
             db.players.update(player)
 
-    return player
+    delay_before_next_pve = None
+    if player.name == 'yourmom.algo':
+        delay_before_next_pve = ONE_DAY
+
+    return PlayerInfo(
+        id=player.id,
+        name=player.name,
+        meta_opted_in=player.meta_opted_in,
+        pve_count=player.pve_count,
+        pve_won=player.pve_won,
+        delay_before_next_pve=delay_before_next_pve
+    )
 
 
 @app.get('/player/battle', tags=['Player'])
