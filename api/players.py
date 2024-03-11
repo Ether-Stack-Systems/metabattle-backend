@@ -2,6 +2,7 @@ from fastapi import HTTPException
 
 from api import auth, db
 from api.blockchain import meta_token
+from api.metapunks import get_wallet_metapunks
 from api.model import Player
 
 
@@ -13,11 +14,18 @@ def get_from_token(auth_token: str) -> Player:
     return player
 
 
-def get_updated_from_token(auth_token: str) -> Player:
-    player = get_from_token(auth_token)
+def update_player(player: Player) -> Player:
     if not player.meta_opted_in:
         player.meta_opted_in = meta_token.is_opted_in(player.id)
-        if player.meta_opted_in:
-            db.players.update(player)
+
+    metapunk_infos = get_wallet_metapunks(player.id)
+    player.metapunk_ids = [metapunk_info.asa_id for metapunk_info in metapunk_infos]
+
+    db.players.update(player)
 
     return player
+
+
+def get_updated_from_token(auth_token: str) -> Player:
+    player = get_from_token(auth_token)
+    return update_player(player)

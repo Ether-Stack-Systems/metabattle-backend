@@ -57,11 +57,11 @@ class DbManager(Generic[EntityT]):
     def get_all(self) -> list[EntityT]:
         return self.get_many()
 
-    def count(self) -> int:
-        return self.collection.count_documents({})
+    def count(self, **kwargs) -> int:
+        return self.collection.count_documents(kwargs)
 
     def update(self, item: EntityT) -> EntityT:
-        item.last_updated = datetime.utcnow()
+        item.last_updated = datetime.now()
         item_dict = item.to_dict()
         self.collection.update_one(
             {self.primary_key: item_dict.get(self.primary_key)}, {'$set': item_dict}
@@ -69,7 +69,7 @@ class DbManager(Generic[EntityT]):
         return item
 
     def update_with(self, item: EntityT, **kwargs) -> EntityT:
-        item.last_updated = datetime.utcnow()
+        item.last_updated = datetime.now()
         item_dict = item.to_dict()
         item_dict.update(kwargs)
         self.collection.update_one(

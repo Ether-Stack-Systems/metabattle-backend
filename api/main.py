@@ -1,6 +1,6 @@
 import logging
 import traceback
-from datetime import timedelta
+from datetime import timedelta, datetime
 from functools import wraps
 
 import uvicorn
@@ -14,12 +14,11 @@ from api.game.model import Move, Battle, BattleRound, RoundResult
 from api.game.pve import create_pve, PC_ID, process_pve_battle_by_id
 from api.metapunks import MetapunkInfo, get_wallet_metapunks
 from api.model import Player, MetaReward
-from api.rewards import save_bet
 from env import settings
 
 app = FastAPI(
     title='MetaBattle API',
-    version='0.4.7',
+    version='0.5.0',
     debug=True
 )
 app.add_middleware(
@@ -66,7 +65,6 @@ class AuthVerificationCode(BaseModel):
 @app.post('/auth/verify', tags=['Auth'])
 @wrap_exceptions
 async def request_auth_verification(algo_address: str) -> AuthVerificationCode:
-    # TODO: implement FastAPI middleware for logging
     logger.debug(f'Verifying {algo_address}...')
 
     verification = auth.get_verification(algo_address)
@@ -118,36 +116,10 @@ async def start_new_pve_battle(
         auth_token: str,
         params: PveParams | None = None
 ) -> PveStart:
-    # TODO: move to def args with FastAPI Depends feature
-    player = auth.player_from_token(auth_token)
-    # TODO: predicate "1 battle per user"
-    # if player.current_battle_id is not None:
-    #     raise HTTPException(status_code=400, detail='Already in battle!')
+    player = players.get_from_token(auth_token)
+
     logger.debug(f'New PVE battle for {player.id}, params = {params}.')
-
-    # TODO: uncomment when meta_bet is implemented
-    # meta_bet = None if params is None else params.meta_bet
-    # if meta_bet is not None:
-    #     save_bet(player, meta_bet.amount, meta_bet.transfer_txid)
-
-    # battle = create_pve(
-    #     player_id=player.id,
-    #     meta_bet=None if meta_bet is None else meta_bet.amount,
-    #     max_score=settings.pve_max_score
-    # )
-
-    battle = create_pve(
-        player_id=player.id,
-        meta_bet=None,
-        max_score=settings.pve_max_score
-    )
-
-    # TODO: handle the case when it wasn't updated (so we don't have current_battle_id and may think there is no battle)
-    player.current_battle_id = battle.id
-    db.players.update(player)
-
-    # TODO: update DB bet with battle_id
-
+    battle = create_pve(player, max_score=settings.pve_max_score)
     logger.debug(f'New PVE battle created: {battle.id}')
 
     return PveStart(battle_id=battle.id, max_score=battle.max_score)
@@ -207,21 +179,13 @@ async def process_pve_battle_round(
         battle_id: str,
         move: Move
 ) -> PveBattle:
-    # TODO: move to def args with FastAPI Depend feature
-    player = auth.player_from_token(auth_token)
-
-    # TODO: predicate "1 battle per user"
-    # if player.current_battle_id != battle_id:
-    #     raise HTTPException(status_code=400, detail=f'{player.name} current battle is None, not {battle_id}!')
-
+    player = players.get_from_token(auth_token)
     logger.debug(f'PVE round for user {player.id}, battle {battle_id}, player_move = {move}.')
-
     battle = process_pve_battle_by_id(battle_id, player, move)
     return build_pve_battle_response(battle)
 
 
 # PLAYER API
-
 
 class PlayerInfo(BaseModel):
     id: str
@@ -232,23 +196,91 @@ class PlayerInfo(BaseModel):
     delay_before_next_pve_seconds: int | None = None
 
 
-ONE_DAY = timedelta(days=1)
+def is_able_to_pve_nft(player: Player) -> bool:
+    if len(player.metapunk_ids) == 0:
+        return True
+
+    to_time = datetime.now()
+    from_time = to_time - settings.pve_limit_period
+
+    for metapunk_id in player.metapunk_ids:
+        nft_battle_count = db.metapunk_battles.count(
+            metapunk_id=metapunk_id,
+            created={'$gt': from_time, '$lt': to_time}
+        )
+        if nft_battle_count >= settings.pve_battles_limit:
+            return False
+
+    return True
+
+
+def calculate_pve_delay_nft(player: Player) -> timedelta | None:
+    if len(player.metapunk_ids) == 0:
+        return None
+
+    to_time = datetime.now()
+    from_time = to_time - settings.pve_limit_period
+    delay = None
+
+    for metapunk_id in player.metapunk_ids:
+        nft_battles = db.metapunk_battles.get_many(
+            metapunk_id=metapunk_id,
+            created={'$gt': from_time, '$lt': to_time}
+        )
+        if len(nft_battles) < settings.pve_battles_limit:
+            continue
+
+        the_battle = nft_battles[-settings.pve_battles_limit]
+        battle_delay = to_time - the_battle.created
+        if delay is None or battle_delay > delay:
+            delay = battle_delay
+
+    return delay
+
+
+def is_able_to_pve(player: Player) -> bool:
+    to_time = datetime.now()
+    from_time = to_time - settings.pve_limit_period
+    player_battle_count = db.battles.count(
+        p1_id=player.id,
+        created={'$gt': from_time, '$lt': to_time}
+    )
+    logger.debug(f'Player {player.id} has {player_battle_count} battles in the last {settings.pve_limit_period}.')
+    return player_battle_count < settings.pve_battles_limit
+
+
+def calculate_pve_delay(player: Player) -> timedelta | None:
+    to_time = datetime.now()
+    from_time = to_time - settings.pve_limit_period
+    player_battles = db.battles.get_many(
+        p1_id=player.id,
+        created={'$gt': from_time, '$lt': to_time}
+    )
+    if len(player_battles) < settings.pve_battles_limit:
+        return None
+
+    the_battle = player_battles[-settings.pve_battles_limit]
+    return to_time - the_battle.created
+
+
+def calculate_pve_delay_seconds(player: Player) -> int | None:
+    player_is_able = is_able_to_pve(player)
+    nft_is_able = is_able_to_pve_nft(player)
+    if player_is_able and nft_is_able:
+        return None
+
+    if not player_is_able:
+        delay = calculate_pve_delay(player)
+    else:
+        delay = calculate_pve_delay_nft(player)
+
+    return None if delay is None else int(delay.total_seconds())
 
 
 @app.get('/player/', tags=['Player'])
 @wrap_exceptions
 async def get_player_by_auth_token(auth_token: str) -> PlayerInfo:
-    player = auth.player_from_token(auth_token)
-    if not player.meta_opted_in:
-        player.meta_opted_in = meta_token.is_opted_in(player.id)
-        if player.meta_opted_in:
-            db.players.update(player)
-
-    delay_before_next_pve = None
-    if player.pve_count > 50:
-        delay_before_next_pve = ONE_DAY
-    if player.name == 'metaground.algo':
-        delay_before_next_pve = timedelta(seconds=8)
+    player = players.get_updated_from_token(auth_token)
 
     return PlayerInfo(
         id=player.id,
@@ -256,17 +288,14 @@ async def get_player_by_auth_token(auth_token: str) -> PlayerInfo:
         meta_opted_in=player.meta_opted_in,
         pve_count=player.pve_count,
         pve_won=player.pve_won,
-        delay_before_next_pve_seconds=None if delay_before_next_pve is None else delay_before_next_pve.total_seconds()
+        delay_before_next_pve_seconds=calculate_pve_delay_seconds(player)
     )
-
-    # return players.get_updated_from_token(auth_token)
-
 
 
 @app.get('/player/battle', tags=['Player'])
 @wrap_exceptions
 async def get_player_current_battle(auth_token: str) -> Battle | None:
-    player = auth.player_from_token(auth_token)
+    player = players.get_from_token(auth_token)
     if player.current_battle_id is None:
         return None
     return db.battles.get_by_primary_key(player.current_battle_id)
@@ -343,6 +372,8 @@ async def get_pve_leaderboard(password: str) -> list[PlayerStats]:
     player_infos = sorted(player_infos, key=lambda p: p.pve_won, reverse=True)
     return player_infos
 
+
+# TODO: admin methods to simulate several games in a row
 
 if __name__ == '__main__':
     uvicorn.run('api.main:app', host='0.0.0.0', port=settings.server_port, workers=settings.workers_num)

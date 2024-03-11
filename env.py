@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +31,9 @@ class Settings(BaseSettings):
     # TODO: different game settings class
     pve_meta_reward_amount: float = 1
     pve_max_score: int = 2
+
+    pve_limit_period: timedelta = timedelta(days=1)
+    pve_battles_limit: int = 50
 
     model_config = SettingsConfigDict(env_file='.env', env_file_encoding='utf-8')
 

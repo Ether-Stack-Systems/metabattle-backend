@@ -47,18 +47,6 @@ def generate_jwt_token(algo_address: str) -> str:
     return player.auth_token
 
 
-def player_from_token(token: str) -> Player:
-    payload = decode_jwt_token(token)
-    player = db.players.get_by_primary_key(payload.player_id)
-    if player.auth_token != token:
-        raise HTTPException(status_code=401, detail=f'Invalid token for player {player.id}')
-    return player
-
-
-def verify_token(token: str) -> None:
-    _ = player_from_token(token)
-
-
 def get_verification(algo_address: str) -> AuthVerification:
     active_verification = db.auth_verifications.get_one(algo_address=algo_address, sign_txid=None)
     if active_verification is None:

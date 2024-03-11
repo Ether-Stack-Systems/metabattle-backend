@@ -30,12 +30,25 @@ class Player(BaseEntity['Player']):
     current_battle_id: str | None = None
 
     meta_opted_in: bool = False
+    metapunk_ids: list[int] = field(default_factory=list)
 
     pve_count: int = 0
     pve_won: int = 0
 
     created: datetime = field(default_factory=datetime.now)
     updated: datetime = field(default_factory=datetime.now)
+
+
+@dataclass_json
+@dataclass
+class MetapunkBattle(BaseEntity['MetapunkBattle']):
+    player_id: str
+    metapunk_id: int
+    battle_id: str
+
+    created: datetime = field(default_factory=datetime.now)
+    updated: datetime = field(default_factory=datetime.now)
+    id: str = field(default_factory=get_uuid)
 
 
 @dataclass_json
