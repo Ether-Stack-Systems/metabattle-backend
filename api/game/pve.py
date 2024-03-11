@@ -10,7 +10,6 @@ from env import settings
 
 PC_ID = 'pc'
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -43,15 +42,17 @@ def process_pve_battle(battle: Battle, player: Player, player_move: Move) -> Bat
 
     player = record_player_pve(battle, player)
 
+    metapunk_battles = []
     for metapunk_id in player.metapunk_ids:
-        # TODO: use batch
-        db.metapunk_battles.create(
+        metapunk_battles.append(
             MetapunkBattle(
                 player_id=player.id,
                 metapunk_id=metapunk_id,
                 battle_id=battle.id
             )
         )
+    if len(metapunk_battles) > 0:
+        db.metapunk_battles.create_many(metapunk_battles)
 
     meta_earned = None
     if battle.winner_id == player.id:

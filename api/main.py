@@ -297,7 +297,8 @@ async def get_any_entities_by_dict(
         password: str,
         collection_name: str,
         query: dict,
-        show_last_cnt: int | None = None
+        show_last_cnt: int | None = None,
+        reverse: bool = False
 ) -> list[dict]:
     check_admin_password(password)
     collection = db.get_collection(collection_name)
@@ -305,6 +306,8 @@ async def get_any_entities_by_dict(
         raise HTTPException(status_code=404, detail=f'No such collection: {collection_name}!')
     entities = collection.get_many(**query)
     entity_dicts = [e.to_dict() for e in entities]
+    if reverse:
+        entity_dicts = reversed(entity_dicts)
     if show_last_cnt is not None and len(entity_dicts) > show_last_cnt:
         entity_dicts = entity_dicts[-show_last_cnt:]
     return entity_dicts

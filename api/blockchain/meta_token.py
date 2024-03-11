@@ -29,15 +29,15 @@ def send(address: str, amount: float, note: str | None = None) -> str | None:
     signed_txn = unsigned_txn.sign(treasury_private_key)
     txid = algod_client.send_transaction(signed_txn)
 
-    # TODO: comment
-    try:
-        transaction.wait_for_confirmation(algod_client, txid, 3)
-        return txid
-    except Exception as e:
-        logger.error(e, exc_info=True)
-        return None
+    # TODO: maybe wait but why?
+    # try:
+    #     transaction.wait_for_confirmation(algod_client, txid, 3)
+    #     return txid
+    # except Exception as e:
+    #     logger.error(e, exc_info=True)
+    #     return None
 
-    # return txid
+    return txid
 
 
 def verify_transfer(sender: str, receiver: str, txid: str, amount: float) -> None:

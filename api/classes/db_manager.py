@@ -20,6 +20,11 @@ class DbManager(Generic[EntityT]):
         self.collection.insert_one(item.to_dict())
         return item
 
+    def create_many(self, items: list[EntityT]) -> list[EntityT]:
+        item_dicts = [i.to_dict() for i in items]
+        self.collection.insert_many(item_dicts)
+        return items
+
     def create_with(self, **kwargs) -> EntityT:
         item = self.elem_type(**kwargs)
         return self.create(item)
