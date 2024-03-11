@@ -239,7 +239,7 @@ async def get_player_by_auth_token(auth_token: str) -> PlayerInfo:
             db.players.update(player)
 
     delay_before_next_pve = None
-    if player.name == 'yourmom.algo':
+    if player.pve_count > 50:
         delay_before_next_pve = ONE_DAY
 
     return PlayerInfo(
