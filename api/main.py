@@ -220,10 +220,10 @@ async def process_pve_battle_round(
 class PlayerInfo(BaseModel):
     id: str
     name: str | None = None
-    meta_opted_in: bool
+    meta_opted_in: boolfix fix for
     pve_count: int
     pve_won: int
-    delay_before_next_pve: timedelta | None = None
+    delay_before_next_pve_seconds: int | None = None
 
 
 ONE_DAY = timedelta(days=1)
@@ -248,7 +248,7 @@ async def get_player_by_auth_token(auth_token: str) -> PlayerInfo:
         meta_opted_in=player.meta_opted_in,
         pve_count=player.pve_count,
         pve_won=player.pve_won,
-        delay_before_next_pve=delay_before_next_pve
+        delay_before_next_pve_seconds=delay_before_next_pve.total_seconds()
     )
 
 
@@ -295,7 +295,7 @@ async def get_all_battles(password: str) -> list[Battle]:
     return db.battles.get_all()
 
 
-class PlayerInfo(BaseModel):
+class PlayerStats(BaseModel):
     id: str
     name: str | None = None
     pve_count: int
@@ -304,12 +304,12 @@ class PlayerInfo(BaseModel):
 
 @app.get('/pve/leaderboard', tags=['Admin'])
 @wrap_exceptions
-async def get_pve_leaderboard(password: str) -> list[PlayerInfo]:
+async def get_pve_leaderboard(password: str) -> list[PlayerStats]:
     check_admin_password(password)
     all_players = db.players.get_all()
     player_infos = []
     for player in all_players:
-        player_infos.append(PlayerInfo(
+        player_infos.append(PlayerStats(
             id=player.id,
             name=player.name,
             pve_count=player.pve_count,
