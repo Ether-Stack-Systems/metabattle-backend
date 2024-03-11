@@ -1,3 +1,5 @@
+from typing import TypeVar
+
 from pymongo import MongoClient
 
 from api.classes import DbManager
@@ -5,11 +7,21 @@ from api.game.model import Battle
 from api.model import AuthVerification, Player, MetaReward, MetaBet, MetapunkBattle
 from env import settings
 
+
+EntityT = TypeVar('EntityT', bound='BaseEntity')
+
 mongo_client = MongoClient(host=settings.mongodb_host, port=settings.mongodb_port)
+all_collections: dict[str, DbManager[EntityT]] = {}
 
 
-def new_collection[T](name: str, elem_type: type[T]) -> DbManager[T]:
-    return DbManager(name, elem_type, mongo_client[settings.service_name][name])
+def new_collection(name: str, elem_type: type[EntityT]) -> DbManager[EntityT]:
+    db_manager = DbManager(name, elem_type, mongo_client[settings.service_name][name])
+    all_collections[name] = db_manager
+    return db_manager
+
+
+def get_collection(name: str) -> DbManager[EntityT] | None:
+    return all_collections.get(name)
 
 
 auth_verifications = new_collection('auth_verifications', AuthVerification)

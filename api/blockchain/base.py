@@ -14,5 +14,3 @@ algod_client: algod.AlgodClient = algod.AlgodClient(settings.algod_token, settin
 
 treasury_private_key = mnemonic.to_private_key(settings.algo_mnemonic)
 treasury_address = account.address_from_private_key(treasury_private_key)
-
-print(f'Treasury address: {treasury_address}.')
