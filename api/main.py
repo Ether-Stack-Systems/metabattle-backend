@@ -242,7 +242,7 @@ async def get_player_by_auth_token(auth_token: str) -> PlayerInfo:
     if player.pve_count > 50:
         delay_before_next_pve = ONE_DAY
     if player.name == 'metaground.algo':
-        delay_before_next_pve = timedelta(seconds=420)
+        delay_before_next_pve = timedelta(seconds=8)
 
     return PlayerInfo(
         id=player.id,
