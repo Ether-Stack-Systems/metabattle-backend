@@ -27,6 +27,7 @@ def process_pve_round(battle_id: str, player_move: Move) -> Battle:
 
 def record_player_pve(battle: Battle, player: Player) -> Player:
     player.pve_count += 1
+    player.day_battle_count = (player.day_battle_count or 0) + 1
     player.current_battle_id = None
     if battle.winner_id == player.id:
         player.pve_won += 1
@@ -42,17 +43,17 @@ def process_pve_battle(battle: Battle, player: Player, player_move: Move) -> Bat
 
     player = record_player_pve(battle, player)
 
-    metapunk_battles = []
-    for metapunk_id in player.metapunk_ids:
-        metapunk_battles.append(
-            MetapunkBattle(
-                player_id=player.id,
-                metapunk_id=metapunk_id,
-                battle_id=battle.id
-            )
-        )
-    if len(metapunk_battles) > 0:
-        db.metapunk_battles.create_many(metapunk_battles)
+    # metapunk_battles = []
+    # for metapunk_id in player.metapunk_ids:
+    #     metapunk_battles.append(
+    #         MetapunkBattle(
+    #             player_id=player.id,
+    #             metapunk_id=metapunk_id,
+    #             battle_id=battle.id
+    #         )
+    #     )
+    # if len(metapunk_battles) > 0:
+    #     db.metapunk_battles.create_many(metapunk_battles)
 
     meta_earned = None
     if battle.winner_id == player.id:
@@ -145,14 +146,10 @@ def calculate_pve_delay(player: Player) -> timedelta | None:
 
 
 def calculate_pve_delay_seconds(player: Player) -> int | None:
-    player_is_able = is_able_to_pve(player)
-    nft_is_able = is_able_to_pve_nft(player)
-    if player_is_able and nft_is_able:
+    if player.day_battle_count is None or player.day_battle_count < settings.pve_battles_limit:
         return None
 
-    if not player_is_able:
-        delay = calculate_pve_delay(player)
-    else:
-        delay = calculate_pve_delay_nft(player)
-
-    return None if delay is None else int(delay.total_seconds())
+    today_time = datetime.now().time()
+    day_seconds = 24 * 60 * 60
+    today_seconds = today_time.hour * 60 * 60 + today_time.minute * 60 + today_time.second
+    return day_seconds - today_seconds

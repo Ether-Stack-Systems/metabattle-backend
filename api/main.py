@@ -116,6 +116,9 @@ async def start_new_pve_battle(
         params: PveParams | None = None
 ) -> PveStart:
     player = players.get_from_token(auth_token)
+    player_delay = calculate_pve_delay_seconds(player)
+    if player_delay is not None:
+        raise HTTPException(status_code=420, detail=f'PVE is not available for {player_delay} seconds!')
 
     logger.debug(f'New PVE battle for {player.id}, params = {params}.')
     battle = create_pve(player, max_score=settings.pve_max_score)
@@ -230,8 +233,7 @@ async def get_player_by_auth_token(auth_token: str) -> PlayerInfo:
         meta_opted_in=player.meta_opted_in,
         pve_count=player.pve_count,
         pve_won=player.pve_won,
-        # delay_before_next_pve_seconds=calculate_pve_delay_seconds(player)
-        delay_before_next_pve_seconds=None
+        delay_before_next_pve_seconds=calculate_pve_delay_seconds(player)
     )
 
 

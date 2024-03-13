@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from fastapi import HTTPException
 
 from api import auth, db
@@ -20,6 +22,11 @@ def update_player(player: Player) -> Player:
 
     metapunk_infos = get_wallet_metapunks(player.id)
     player.metapunk_ids = [metapunk_info.asa_id for metapunk_info in metapunk_infos]
+
+    today_id = datetime.now().date().day
+    if player.day_id != today_id:
+        player.day_id = today_id
+        player.day_battle_count = 0
 
     db.players.update(player)
 
