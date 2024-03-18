@@ -335,26 +335,51 @@ async def resend_player_failed_rewards(password: str, player_id: str) -> list[Me
     return successful_rewards
 
 
+class DbGetParams(BaseModel):
+    collection_name: str
+    query: dict = {}
+    show_last_cnt: int | None = None
+    reverse: bool = False
+
+
 @app.post('/entities', tags=['Admin'])
 @wrap_exceptions
 async def get_any_entities_by_dict(
         password: str,
-        collection_name: str,
-        query: dict,
-        show_last_cnt: int | None = None,
-        reverse: bool = False
+        params: DbGetParams
 ) -> list[dict]:
     check_admin_password(password)
-    collection = db.get_collection(collection_name)
+    collection = db.get_collection(params.collection_name)
     if collection is None:
-        raise HTTPException(status_code=404, detail=f'No such collection: {collection_name}!')
-    entities = collection.get_many(**query)
+        raise HTTPException(status_code=404, detail=f'No such collection: {params.collection_name}!')
+    entities = collection.get_many(**params.query)
     entity_dicts = [e.to_dict() for e in entities]
-    if reverse:
+    if params.reverse:
         entity_dicts = reversed(entity_dicts)
-    if show_last_cnt is not None and len(entity_dicts) > show_last_cnt:
-        entity_dicts = entity_dicts[-show_last_cnt:]
+    if params.show_last_cnt is not None and len(entity_dicts) > params.show_last_cnt:
+        entity_dicts = entity_dicts[-params.show_last_cnt:]
     return entity_dicts
+
+
+class DbCountParams(BaseModel):
+    collection_name: str
+    query: dict = {}
+
+
+@app.post('/entities/count', tags=['Admin'])
+@wrap_exceptions
+async def get_entity_count(
+        password: str,
+        params: DbCountParams
+) -> dict:
+    check_admin_password(password)
+    collection = db.get_collection(params.collection_name)
+    if collection is None:
+        raise HTTPException(status_code=404, detail=f'No such collection: {params.collection_name}!')
+
+    return {
+        'count': collection.count(**params.query)
+    }
 
 
 # TODO: admin methods to simulate several games in a row
