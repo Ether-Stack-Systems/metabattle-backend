@@ -38,6 +38,16 @@ def create_pve(player: Player, max_score: int = 1, meta_bet: MetaBet | None = No
     return battle
 
 
+def update_pve(battle: Battle, meta_bet: MetaBet | None) -> Battle:
+    if meta_bet is not None:
+        if meta_bet.battle_id is None:
+            meta_bet.battle_id = battle.id
+            db.meta_bets.update(meta_bet)
+        battle.meta_bet = get_pve_bet_info(meta_bet)
+        db.battles.update(battle)
+    return battle
+
+
 def process_pve_round(battle_id: str, player_move: Move) -> Battle:
     pc_move = random.choice(list(Move))
     return process_battle_round_by_id(battle_id, player_move, pc_move)

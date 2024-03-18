@@ -101,3 +101,9 @@ class Battle(BaseEntity['Battle']):
         if self.result is not None:
             return self.result.winner_id
         return None
+
+    def is_ended(self) -> bool:
+        return self.result is not None
+
+    def has_started(self) -> bool:
+        return len(self.rounds) > 0

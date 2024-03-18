@@ -37,11 +37,12 @@ def pay_meta(player: Player, battle_id: str, amount: float, bet_id: str | None =
     return pay_meta_reward(player, reward)
 
 
-def create_bet(player: Player, amount: float) -> MetaBet:
+def create_bet(player: Player, amount: float, battle_id: str | None = None) -> MetaBet:
     logger.debug(f'Creating bet for {player.id} with {amount} META')
     meta_bet = MetaBet(
         player_id=player.id,
-        amount_micros=amount_to_micros(amount)
+        amount_micros=amount_to_micros(amount),
+        battle_id=battle_id
     )
     db.meta_bets.create(meta_bet)
     return meta_bet
