@@ -161,7 +161,9 @@ class PveBattle(BaseModel):
     end: PveEnd | None = None
 
 
-def build_pve_battle_response(battle: Battle) -> PveBattle:
+def build_pve_battle_response(battle: Battle | None) -> PveBattle | None:
+    if battle is None:
+        return None
     rounds = [PveRound.from_battle_round(r) for r in battle.rounds]
     end = None
     if battle.result is not None:
@@ -237,13 +239,14 @@ async def get_player_by_auth_token(auth_token: str) -> PlayerInfo:
     )
 
 
-@app.get('/player/battle', tags=['Player'])
+@app.get('/player/current-pve', tags=['Player'])
 @wrap_exceptions
-async def get_player_current_battle(auth_token: str) -> Battle | None:
+async def get_player_current_battle(auth_token: str) -> PveBattle | None:
     player = players.get_from_token(auth_token)
     if player.current_battle_id is None:
         return None
-    return db.battles.get_by_primary_key(player.current_battle_id)
+    current_pve = db.battles.get_by_primary_key(player.current_battle_id)
+    return build_pve_battle_response(current_pve)
 
 
 @app.get('/player/metapunks', tags=['Player'])
