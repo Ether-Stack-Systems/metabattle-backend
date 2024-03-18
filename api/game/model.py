@@ -75,11 +75,19 @@ class BattleResult:
 
 @dataclass_json
 @dataclass
+class BattleMetaBet:
+    amount: float
+    p1_bet_id: str | None
+    p2_bet_id: str | None
+
+
+@dataclass_json
+@dataclass
 class Battle(BaseEntity['Battle']):
     p1_id: str
     p2_id: str
     max_score: int
-    meta_bet: float | None = None
+    meta_bet: BattleMetaBet | None = None
 
     rounds: list[BattleRound] = field(default_factory=list)
     result: BattleResult | None = None
@@ -93,3 +101,9 @@ class Battle(BaseEntity['Battle']):
         if self.result is not None:
             return self.result.winner_id
         return None
+
+    def is_ended(self) -> bool:
+        return self.result is not None
+
+    def has_started(self) -> bool:
+        return len(self.rounds) > 0

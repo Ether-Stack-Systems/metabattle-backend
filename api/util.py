@@ -8,6 +8,19 @@ def get_uuid() -> str:
     return str(uuid.uuid4())
 
 
+def metabattle_id_prefix(entity_name: str) -> str:
+    return f'metabattle-{entity_name}'
+
+
+def entity_id_to_metabattle_id(entity_name: str, entity_id: str) -> str:
+    return f'{metabattle_id_prefix(entity_name)}-{entity_id}'
+
+
+def entity_id_from_metabattle_id(metabattle_id: str) -> str:
+    id_parts = metabattle_id.split('-')
+    return '-'.join(id_parts[2:])
+
+
 def format_datetime(dt: datetime) -> str:
     return dt.strftime('%Y-%m-%d %H:%M:%S')
 
