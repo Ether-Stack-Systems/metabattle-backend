@@ -66,6 +66,7 @@ class MetaReward(BaseEntity['MetaReward']):
     amount: float
     battle_id: str
     txid: str | None = None
+    bet_id: str | None = None
 
     created: datetime = field(default_factory=datetime.now)
     updated: datetime = field(default_factory=datetime.now)

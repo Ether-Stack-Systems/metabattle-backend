@@ -10,6 +10,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 from api import auth, db, players, rewards
 from api.blockchain import treasury_address
+from api.blockchain.meta_token import META_ASA_ID
 from api.game.model import Move, Battle, BattleRound, RoundResult
 from api.game.pve import create_pve, PC_ID, process_pve_battle_by_id, calculate_pve_delay_seconds
 from api.metapunks import MetapunkInfo, get_wallet_metapunks
@@ -120,7 +121,7 @@ async def place_pve_bet(
     return PveBetInfo(
         pay_tx=TxInfo(
             amount_micros=meta_bet.amount_micros,
-            asa_id=settings.meta_asa_id,
+            asa_id=META_ASA_ID,
             receiver_address=treasury_address,
             note=f'{entity_id_to_metabattle_id('bet', meta_bet.id)}'
         )

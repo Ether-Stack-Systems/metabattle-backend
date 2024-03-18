@@ -2,15 +2,14 @@ import logging
 
 from api import db
 from api.blockchain import treasury_address, meta_token
-from api.game.model import Battle
+from api.blockchain.meta_token import amount_to_micros
 from api.model import Player, MetaReward, MetaBet
 from api.util import entity_id_from_metabattle_id
-from env import settings
 
 logger = logging.getLogger(__name__)
 
 
-def pay_reward(player: Player, meta_reward: MetaReward) -> MetaReward:
+def pay_meta_reward(player: Player, meta_reward: MetaReward) -> MetaReward:
     if not player.meta_opted_in:
         logger.error(f'Not opted in for META, cannot pay META to {player.id}')
         return meta_reward
@@ -25,26 +24,24 @@ def pay_reward(player: Player, meta_reward: MetaReward) -> MetaReward:
     return meta_reward
 
 
-def pay_meta(player: Player, battle: Battle) -> MetaReward:
-    meta_amount = settings.pve_meta_reward_amount
-    if len(player.metapunk_ids) > 0:
-        meta_amount = meta_amount * 3
-
+def pay_meta(player: Player, battle_id: str, amount: float, bet_id: str | None = None) -> MetaReward:
+    # TODO: check bet_id is not paid yet
     reward = MetaReward(
         player_id=player.id,
-        battle_id=battle.id,
-        amount=meta_amount
+        battle_id=battle_id,
+        amount=amount,
+        bet_id=bet_id
     )
     db.meta_rewards.create(reward)
 
-    return pay_reward(player, reward)
+    return pay_meta_reward(player, reward)
 
 
 def create_bet(player: Player, amount: float) -> MetaBet:
     logger.debug(f'Creating bet for {player.id} with {amount} META')
     meta_bet = MetaBet(
         player_id=player.id,
-        amount=amount
+        amount_micros=amount_to_micros(amount)
     )
     db.meta_bets.create(meta_bet)
     return meta_bet

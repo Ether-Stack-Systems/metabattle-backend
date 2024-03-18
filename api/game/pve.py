@@ -19,6 +19,7 @@ def get_pve_bet_info(meta_bet: MetaBet | None) -> BattleMetaBet | None:
     return BattleMetaBet(
         amount=meta_bet.amount,
         p1_bet_id=meta_bet.id,
+        p2_bet_id=None
     )
 
 
@@ -52,6 +53,24 @@ def record_player_pve(battle: Battle, player: Player) -> Player:
     return player
 
 
+def pay_reward(battle: Battle, player: Player) -> float | None:
+    if battle.winner_id != player.id:
+        return None
+
+    if battle.meta_bet is not None:
+        # TODO: add fee
+        amount = battle.meta_bet.amount * 2
+        bet_id = battle.meta_bet.p1_bet_id
+        meta_reward = rewards.pay_meta(player, battle.id, amount, bet_id)
+        return meta_reward.amount
+
+    meta_amount = settings.pve_meta_reward_amount
+    if len(player.metapunk_ids) > 0:
+        meta_amount = meta_amount * 3
+    meta_reward = rewards.pay_meta(player, battle.id, meta_amount)
+    return meta_reward.amount
+
+
 def process_pve_battle(battle: Battle, player: Player, player_move: Move) -> Battle:
     pc_move = random.choice(ALL_MOVES)
     battle = process_battle_round(battle, player_move, pc_move)
@@ -59,23 +78,7 @@ def process_pve_battle(battle: Battle, player: Player, player_move: Move) -> Bat
         return battle
 
     player = record_player_pve(battle, player)
-
-    # metapunk_battles = []
-    # for metapunk_id in player.metapunk_ids:
-    #     metapunk_battles.append(
-    #         MetapunkBattle(
-    #             player_id=player.id,
-    #             metapunk_id=metapunk_id,
-    #             battle_id=battle.id
-    #         )
-    #     )
-    # if len(metapunk_battles) > 0:
-    #     db.metapunk_battles.create_many(metapunk_battles)
-
-    meta_earned = None
-    if battle.winner_id == player.id:
-        meta_earned = rewards.pay_meta(player, battle).amount
-
+    meta_earned = pay_reward(battle, player)
     battle.result = BattleResult(
         winner_id=battle.winner_id,
         p1_score=battle.rounds[-1].p1_score,

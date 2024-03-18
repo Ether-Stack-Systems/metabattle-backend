@@ -10,6 +10,7 @@ from jose import jwt
 
 from api import db
 from api.blockchain import nfdomains, algod_client, indexer_client
+from api.blockchain.util import get_tx_note
 from api.db import Player, AuthVerification
 from api.util import get_uuid
 from env import settings
@@ -67,13 +68,10 @@ def check_verification(algo_address: str, verification_txid: str) -> AuthVerific
         raise HTTPException(status_code=404, detail=f'No tx with id {verification_txid}')
     if transaction['sender'] != algo_address:
         raise HTTPException(status_code=400, detail=f'Wrong sender for tx {verification_txid}')
-    note_b64 = transaction.get('note')
-    if note_b64 is None:
-        raise HTTPException(status_code=400, detail=f'No note for tx {verification_txid}')
 
-    bytes_repr = bytes(note_b64, encoding='utf-8')
-    decoded_string = base64.b64decode(bytes_repr)
-    note_text = str(decoded_string, encoding='utf-8')
+    note_text = get_tx_note(transaction)
+    if note_text is None:
+        raise HTTPException(status_code=400, detail=f'No note for tx {verification_txid}')
 
     if note_text != active_verification.verification_code:
         logger.error(
