@@ -1,8 +1,8 @@
 from api import db
-from api.game.model import Battle, BattleRound, Move, get_winner_id, BattleResult
+from api.game.model import Battle, BattleRound, Move, get_winner_id, BattleResult, BattleMetaBet
 
 
-def create_battle(p1_id: str, p2_id: str, max_score: int = 1, meta_bet: float | None = None) -> Battle:
+def create_battle(p1_id: str, p2_id: str, max_score: int = 1, meta_bet: BattleMetaBet | None = None) -> Battle:
     battle = Battle(
         p1_id=p1_id,
         p2_id=p2_id,

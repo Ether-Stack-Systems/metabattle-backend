@@ -4,6 +4,7 @@ from api import db
 from api.blockchain import treasury_address, meta_token
 from api.game.model import Battle
 from api.model import Player, MetaReward, MetaBet
+from api.util import entity_id_from_metabattle_id
 from env import settings
 
 logger = logging.getLogger(__name__)
@@ -15,7 +16,7 @@ def pay_reward(player: Player, meta_reward: MetaReward) -> MetaReward:
         return meta_reward
 
     try:
-        meta_reward.txid = meta_token.send(player.id, meta_reward.amount, note=f'Good battle, {player.name}!')
+        meta_reward.txid = meta_token.send(player.id, meta_reward.amount, note=f'GODLIKE DANCE, {player.show_name}!')
         if meta_reward.txid is not None:
             db.meta_rewards.update(meta_reward)
     except Exception as e:
@@ -39,18 +40,27 @@ def pay_meta(player: Player, battle: Battle) -> MetaReward:
     return pay_reward(player, reward)
 
 
-def save_bet(player: Player, amount: float, txid: str) -> MetaBet:
+def create_bet(player: Player, amount: float) -> MetaBet:
+    logger.debug(f'Creating bet for {player.id} with {amount} META')
+    meta_bet = MetaBet(
+        player_id=player.id,
+        amount=amount
+    )
+    db.meta_bets.create(meta_bet)
+    return meta_bet
+
+
+def verify_bet(player: Player, amount: float, txid: str) -> MetaBet:
+    logger.debug(f'Verifying bet for {player.id} with {amount} META')
     # TODO: check txid is not recorded yet
-    meta_token.verify_transfer(
+    transfer = meta_token.verify_transfer(
         sender=player.id,
         receiver=treasury_address,
         txid=txid,
         amount=amount
     )
-    meta_bet = MetaBet(
-        player_id=player.id,
-        amount=amount,
-        txid=txid
-    )
-    db.meta_bets.create(meta_bet)
+    meta_bet_id = entity_id_from_metabattle_id(transfer.note)
+    meta_bet = db.meta_bets.get_by_primary_key(meta_bet_id)
+    meta_bet.pay_txid = txid
+    db.meta_bets.update(meta_bet)
     return meta_bet

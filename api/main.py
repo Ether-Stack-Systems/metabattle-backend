@@ -9,10 +9,12 @@ from fastapi import FastAPI, HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
 from api import auth, db, players, rewards
+from api.blockchain import treasury_address
 from api.game.model import Move, Battle, BattleRound, RoundResult
 from api.game.pve import create_pve, PC_ID, process_pve_battle_by_id, calculate_pve_delay_seconds
 from api.metapunks import MetapunkInfo, get_wallet_metapunks
 from api.model import Player, MetaReward
+from api.util import entity_id_to_metabattle_id
 from env import settings
 
 app = FastAPI(
@@ -95,6 +97,36 @@ async def obtain_auth_token(
 
 # PVE API
 
+class TxInfo(BaseModel):
+    amount_micros: int
+    asa_id: int
+    receiver_address: str
+    note: str
+
+
+class PveBetInfo(BaseModel):
+    pay_tx: TxInfo
+
+
+@app.post('/pve/bet/meta', tags=['PVE'])
+@wrap_exceptions
+async def place_pve_bet(
+        auth_token: str,
+        amount: float
+) -> PveBetInfo:
+    player = players.get_from_token(auth_token)
+    logger.debug(f'New PVE bet for {player.id}, amount = {amount}.')
+    meta_bet = rewards.create_bet(player, amount)
+    return PveBetInfo(
+        pay_tx=TxInfo(
+            amount_micros=meta_bet.amount_micros,
+            asa_id=settings.meta_asa_id,
+            receiver_address=treasury_address,
+            note=f'{entity_id_to_metabattle_id('bet', meta_bet.id)}'
+        )
+    )
+
+
 class PveStart(BaseModel):
     battle_id: str
     max_score: int
@@ -120,9 +152,13 @@ async def start_new_pve_battle(
     if player_delay is not None:
         raise HTTPException(status_code=420, detail=f'PVE is not available for {player_delay} seconds!')
 
+    meta_bet = None
+    if params is not None and params.meta_bet is not None:
+        meta_bet = rewards.verify_bet(player, params.meta_bet.amount, params.meta_bet.transfer_txid)
+
     logger.debug(f'New PVE battle for {player.id}, params = {params}.')
-    battle = create_pve(player, max_score=settings.pve_max_score)
-    logger.debug(f'New PVE battle created: {battle.id}')
+    battle = create_pve(player=player, max_score=settings.pve_max_score, meta_bet=meta_bet)
+    logger.debug(f'New PVE battle created: {battle.to_dict()}')
 
     return PveStart(battle_id=battle.id, max_score=battle.max_score)
 

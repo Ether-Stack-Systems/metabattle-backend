@@ -1,6 +1,8 @@
 import logging
+from dataclasses import dataclass
 
 from algosdk import transaction
+from dataclasses_json import dataclass_json
 
 from api.blockchain import algod_client, treasury_address, treasury_private_key, indexer_client
 from api.classes import MetaException
@@ -13,9 +15,17 @@ META_ASA_ID = 712012773
 logger = logging.getLogger(__name__)
 
 
+def amount_to_micros(amount: float) -> int:
+    return int(amount * META_MULTIPLIER)
+
+
+def micros_to_amount(micros: int) -> float:
+    return micros / META_MULTIPLIER
+
+
 def send(address: str, amount: float, note: str | None = None) -> str | None:
     logger.info(f'Sending {amount} META to {address}!')
-    amount_micros = int(amount * (10 ** META_DECIMALS))
+    amount_micros = amount_to_micros(amount)
 
     params = algod_client.suggested_params()
     unsigned_txn = transaction.AssetTransferTxn(
@@ -29,18 +39,25 @@ def send(address: str, amount: float, note: str | None = None) -> str | None:
     signed_txn = unsigned_txn.sign(treasury_private_key)
     txid = algod_client.send_transaction(signed_txn)
 
-    # TODO: maybe wait but why?
-    # try:
-    #     transaction.wait_for_confirmation(algod_client, txid, 3)
-    #     return txid
-    # except Exception as e:
-    #     logger.error(e, exc_info=True)
-    #     return None
-
-    return txid
+    # TODO: wait longer?
+    try:
+        transaction.wait_for_confirmation(algod_client, txid, 1)
+        return txid
+    except Exception as e:
+        logger.error(e, exc_info=True)
+        return None
 
 
-def verify_transfer(sender: str, receiver: str, txid: str, amount: float) -> None:
+@dataclass_json
+@dataclass
+class TransferInfo:
+    txid: str
+    asa_id: int
+    amount_micros: int
+    note: str | None
+
+
+def verify_transfer(sender: str, receiver: str, txid: str, amount: float) -> TransferInfo:
     try:
         data = indexer_client.transaction(txid=txid)
     except Exception as e:
@@ -60,10 +77,15 @@ def verify_transfer(sender: str, receiver: str, txid: str, amount: float) -> Non
     tx_asa_id = tx_info['asset-id']
 
     # TODO: use exact comparison
-    amount_micros = int(amount * META_MULTIPLIER)
+    amount_micros = amount_to_micros(amount)
 
     if tx_sender == sender and tx_receiver == receiver and tx_amount == amount_micros and tx_asa_id == META_ASA_ID:
-        return
+        return TransferInfo(
+            txid=txid,
+            asa_id=tx_asa_id,
+            amount_micros=tx_amount,
+            note=tx_info.get('note')
+        )
 
     raise MetaException(
         f'Invalid transfer: [{tx_sender} -> {tx_receiver}: {tx_amount} of asa_id={tx_asa_id} (txid: {txid})] != '

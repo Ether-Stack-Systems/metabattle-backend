@@ -4,8 +4,8 @@ from datetime import datetime, timedelta
 
 from api import db, rewards
 from api.game.battle import create_battle, process_battle_round_by_id, process_battle_round
-from api.game.model import Battle, Move, BattleResult, ALL_MOVES
-from api.model import Player, MetapunkBattle
+from api.game.model import Battle, Move, BattleResult, ALL_MOVES, BattleMetaBet
+from api.model import Player, MetaBet
 from env import settings
 
 PC_ID = 'pc'
@@ -13,10 +13,27 @@ PC_ID = 'pc'
 logger = logging.getLogger(__name__)
 
 
-def create_pve(player: Player, max_score: int = 1, meta_bet: float | None = None) -> Battle:
-    battle = create_battle(player.id, PC_ID, max_score, meta_bet)
+def get_pve_bet_info(meta_bet: MetaBet | None) -> BattleMetaBet | None:
+    if meta_bet is None:
+        return None
+    return BattleMetaBet(
+        amount=meta_bet.amount,
+        p1_bet_id=meta_bet.id,
+    )
+
+
+def create_pve(player: Player, max_score: int = 1, meta_bet: MetaBet | None = None) -> Battle:
+    battle = create_battle(
+        p1_id=player.id,
+        p2_id=PC_ID,
+        max_score=max_score,
+        meta_bet=get_pve_bet_info(meta_bet)
+    )
     player.current_battle_id = battle.id
     db.players.update(player)
+    if meta_bet is not None:
+        meta_bet.battle_id = battle.id
+        db.meta_bets.update(meta_bet)
     return battle
 
 
