@@ -23,6 +23,21 @@ class AuthVerification(BaseEntity['AuthVerification']):
 
 @dataclass_json
 @dataclass
+class PlayerInfo:
+    id: str
+    meta_opted_in: bool
+    pve_count: int
+    pve_won: int
+    metapunk_ids: list[int] = field(default_factory=list)
+    name: str | None = None
+    delay_before_next_pve_seconds: int | None = None
+    current_battle_id: str | None = None
+    current_pve_battle: PveBattleInfo | None = None
+    pve_delay_seconds: int | None = None
+
+
+@dataclass_json
+@dataclass
 class Player(BaseEntity['Player']):
     id: str
     name: str | None = None
@@ -46,6 +61,20 @@ class Player(BaseEntity['Player']):
     @property
     def show_name(self) -> str:
         return self.name or self.id
+
+    def to_info(self) -> PlayerInfo:
+        return PlayerInfo(
+            id=self.id,
+            name=self.name,
+            meta_opted_in=self.meta_opted_in,
+            pve_count=self.pve_count,
+            pve_won=self.pve_won,
+            metapunk_ids=self.metapunk_ids,
+            delay_before_next_pve_seconds=self.pve_delay_seconds,
+            current_battle_id=self.current_battle_id,
+            current_pve_battle=self.current_pve_battle,
+            pve_delay_seconds=self.pve_delay_seconds
+        )
 
 
 @dataclass_json

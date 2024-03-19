@@ -10,6 +10,11 @@ logger = logging.getLogger(__name__)
 
 
 def migrate_battles_to_pve_battles():
+    pve_battles_count = db.pve_battles.count()
+    if pve_battles_count > 0:
+        logger.info('pve_battles collection is not empty. Skipping migration...')
+        return
+
     logger.info('Migrating battles to pve_battles...')
 
     battles = db.battles.get_all()

@@ -18,7 +18,7 @@ from api.game.model import Move, Battle, RoundResult, PveBattleInfo, PveBattle, 
 from api.game.pve import create_pve, update_pve
 from api.metapunks import MetapunkInfo, get_wallet_metapunks
 from api.migration import migrate
-from api.model import Player
+from api.model import PlayerInfo
 from api.util import entity_id_to_metabattle_id
 from env import settings
 
@@ -133,27 +133,6 @@ async def start_new_pve_battle(
 
     return battle.to_info()
 
-# TODO: remove, preserve backwards compatibility
-# @app.post('/pve/start', tags=['PVE'])
-# @wrap_exceptions
-# async def start_new_pve_battle(
-#         auth_token: str,
-#         params: PveParams | None = None
-# ) -> PveBattleInfo:
-#     player = players.get_updated_from_token(auth_token)
-#     if player.pve_delay_seconds is not None:
-#         raise HTTPException(status_code=420, detail=f'PVE is not available for {player_delay} seconds!')
-#     logger.debug(f'New PVE battle for {player.id}, params = {params}.')
-#
-#     meta_bet = None
-#     if params is not None and params.paid_meta_bet is not None:
-#         meta_bet = rewards.verify_bet(player, params.paid_meta_bet.amount, params.paid_meta_bet.transfer_txid)
-#
-#     battle = create_pve(player=player, max_score=settings.pve_max_score, meta_bet=meta_bet)
-#     logger.debug(f'New PVE battle created: {battle.to_dict()}')
-#
-#     return PveStart.from_battle(battle)
-
 
 def update_pve_battle(pve_battle_id: str, pve_round: PveRound) -> PveBattle:
     pve_battle = db.pve_battles.get_by_primary_key(pve_battle_id)
@@ -215,7 +194,6 @@ async def process_pve_battle_round(
     logger.debug(f'PVE round for user {player.id}, battle {player.current_pve_battle.id}, player_move = {move}.')
 
     pve_battle = pve_play_round(player.current_pve_battle, move)
-
     return pve_battle.to_info()
 
 
@@ -323,30 +301,11 @@ async def confirm_meta_bet(
 
 # PLAYER API
 
-class PlayerInfo(BaseModel):
-    id: str
-    name: str | None = None
-    meta_opted_in: bool
-    pve_count: int
-    pve_won: int
-    delay_before_next_pve_seconds: int | None = None
-    current_battle_id: str | None = None
-
-
 @app.get('/player/', tags=['Player'])
 @wrap_exceptions
 async def get_player_by_auth_token(auth_token: str) -> PlayerInfo:
     player = players.get_updated_from_token(auth_token)
-
-    return PlayerInfo(
-        id=player.id,
-        name=player.name,
-        meta_opted_in=player.meta_opted_in,
-        pve_count=player.pve_count,
-        pve_won=player.pve_won,
-        delay_before_next_pve_seconds=player.pve_delay_seconds,
-        current_battle_id=player.current_battle_id
-    )
+    return player.to_info()
 
 
 @app.get('/player/current-pve', tags=['Player'])
@@ -369,27 +328,14 @@ def check_admin_password(password: str) -> None:
         raise HTTPException(status_code=401, detail='Wrong admin password!')
 
 
-@app.get('/battle/', tags=['Admin'])
-@wrap_exceptions
-async def get_battle_by_id(password: str, battle_id: str) -> Battle | None:
-    check_admin_password(password)
-    return db.battles.get_by_primary_key(battle_id)
-
-
 @app.get('/players', tags=['Admin'])
 @wrap_exceptions
-async def get_all_players(password: str) -> list[Player]:
+async def get_all_players(password: str) -> list[PlayerInfo]:
     check_admin_password(password)
-    return db.players.get_all()
+    return [p.to_info() for p in db.players.get_all()]
 
 
-@app.get('/battles', tags=['Admin'])
-@wrap_exceptions
-async def get_all_battles(password: str) -> list[Battle]:
-    check_admin_password(password)
-    return db.battles.get_all()
-
-
+# TODO: check
 @app.post('/player/resend_rewards', tags=['Admin'])
 @wrap_exceptions
 async def resend_player_failed_rewards(password: str, player_id: str) -> list[MetaReward]:
@@ -403,6 +349,8 @@ async def resend_player_failed_rewards(password: str, player_id: str) -> list[Me
 
     return successful_rewards
 
+
+# DB API
 
 class DbGetParams(BaseModel):
     collection_name: str
@@ -451,9 +399,8 @@ async def get_entity_count(
     }
 
 
-# TODO: admin methods to simulate several games in a row
-
 if __name__ == '__main__':
-    migrate()
+    if settings.migrate:
+        migrate()
 
     uvicorn.run('api.main:app', host='0.0.0.0', port=settings.server_port, workers=settings.workers_num)
