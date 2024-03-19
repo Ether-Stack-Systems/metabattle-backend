@@ -11,9 +11,9 @@ from starlette.middleware.cors import CORSMiddleware
 from api import auth, db, players, rewards
 from api.blockchain import treasury_address
 from api.blockchain.meta_token import META_ASA_ID
-from api.blockchain.model import MetaReward, MetaBet
-from api.game.model import Move, PveBattleInfo, Battle, BattleMetaBet
-from api.game.pve import create_pve_battle, battle_to_pve_battle, process_pve_round
+from api.blockchain.model import MetaReward
+from api.game.model import Move, PveBattleInfo
+from api.game.pve import create_pve_battle, process_pve_round
 from api.metapunks import MetapunkInfo, get_wallet_metapunks
 from api.migration import migrate
 from api.model import PlayerInfo
@@ -22,7 +22,7 @@ from env import settings
 
 app = FastAPI(
     title='MetaBattle API',
-    version='0.6.3',
+    version='0.6.4',
     debug=True
 )
 app.add_middleware(
@@ -132,6 +132,64 @@ async def process_pve_battle_round(
     return pve_battle.to_info()
 
 
+class TxData(BaseModel):
+    amount_micros: int
+    asa_id: int
+    receiver_address: str
+    note: str
+
+
+class PveBetResponse(BaseModel):
+    battle_id: str
+    pay_tx: TxData
+
+
+@app.post('/pve/bet/meta', tags=['PVE'])
+@wrap_exceptions
+async def place_pve_bet_and_create_battle(
+        auth_token: str,
+        amount: float
+) -> PveBetResponse:
+    player = players.get_updated_from_token(auth_token)
+    # TODO: check no battle currently
+
+    logger.debug(f'New PVE bet from {player.id}, amount = {amount}.')
+
+    meta_bet = rewards.create_bet(player, amount)
+    pve_battle = create_pve_battle(player=player, max_score=settings.pve_bets_max_score, meta_bet=meta_bet)
+    return PveBetResponse(
+        battle_id=pve_battle.id,
+        pay_tx=TxData(
+            amount_micros=meta_bet.amount_micros,
+            asa_id=META_ASA_ID,
+            receiver_address=treasury_address,
+            note=f'{entity_id_to_metabattle_id("bet", meta_bet.id)}'
+        )
+    )
+
+
+@app.post('/pve/bet/verify', tags=['PVE'])
+@wrap_exceptions
+async def verify_pve_bet_and_start_battle(
+        auth_token: str,
+        battle_id: str,
+        amount: float,
+        pay_txid: str
+) -> PveBattleInfo:
+    player = players.get_updated_from_token(auth_token)
+    pve_battle = db.pve_battles.get_by_primary_key(battle_id)
+    if pve_battle.has_started():
+        raise HTTPException(status_code=420, detail=f'Battle {battle_id} has already started!')
+
+    logger.debug(f'Verifying PVE bet for {player.id}, battle_id = {battle_id}, amount = {amount}.')
+
+    meta_bet = rewards.verify_bet(player, amount, pay_txid)
+    pve_battle.meta_bet = meta_bet.to_info()
+    db.pve_battles.update(pve_battle)
+
+    return pve_battle.to_info()
+
+
 class PlayerStats(BaseModel):
     id: str
     name: str | None = None
@@ -154,104 +212,6 @@ async def get_pve_leaderboard(password: str) -> list[PlayerStats]:
         ))
     player_infos = sorted(player_infos, key=lambda p: p.pve_won, reverse=True)
     return player_infos
-
-
-# REWARDS API
-
-class TxInfo(BaseModel):
-    amount_micros: int
-    asa_id: int
-    receiver_address: str
-    note: str
-
-
-class MetaBetInfo(BaseModel):
-    pay_tx: TxInfo
-
-
-@app.post('/bet/meta', tags=['Rewards'])
-@wrap_exceptions
-async def place_meta_bet(
-        auth_token: str,
-        amount: float
-) -> MetaBetInfo:
-    player = players.get_from_token(auth_token)
-    logger.debug(f'New PVE bet for {player.id}, amount = {amount}.')
-    meta_bet = rewards.create_bet(player, amount)
-    return MetaBetInfo(
-        pay_tx=TxInfo(
-            amount_micros=meta_bet.amount_micros,
-            asa_id=META_ASA_ID,
-            receiver_address=treasury_address,
-            note=f'{entity_id_to_metabattle_id('bet', meta_bet.id)}'
-        )
-    )
-
-
-@app.post('/pve/bet/place', tags=['Rewards'])
-@wrap_exceptions
-async def pve_place_meta_bet(
-        auth_token: str,
-        battle_id: str,
-        amount: float
-) -> MetaBetInfo:
-    player = players.get_from_token(auth_token)
-    logger.debug(f'New PVE META bet for {player.id}, battle_id = {battle_id}, amount = {amount}.')
-
-    battle = db.battles.get_by_primary_key(battle_id)
-    if battle.has_started():
-        raise HTTPException(status_code=420, detail=f'Battle {battle_id} has already started!')
-
-    meta_bet = rewards.create_bet(player, amount, battle_id)
-    return MetaBetInfo(
-        pay_tx=TxInfo(
-            amount_micros=meta_bet.amount_micros,
-            asa_id=META_ASA_ID,
-            receiver_address=treasury_address,
-            note=f'{entity_id_to_metabattle_id('bet', meta_bet.id)}'
-        )
-    )
-
-
-def get_pve_bet_info(meta_bet: MetaBet | None) -> BattleMetaBet | None:
-    if meta_bet is None:
-        return None
-    return BattleMetaBet(
-        amount=meta_bet.amount,
-        p1_bet_id=meta_bet.id,
-        p2_bet_id=None
-    )
-
-
-def update_pve(battle: Battle, meta_bet: MetaBet | None) -> Battle:
-    if meta_bet is not None:
-        if meta_bet.battle_id is None:
-            meta_bet.battle_id = battle.id
-            db.meta_bets.update(meta_bet)
-        battle.meta_bet = get_pve_bet_info(meta_bet)
-        db.battles.update(battle)
-    return battle
-
-
-@app.post('/pve/bet/confirm', tags=['Rewards'])
-@wrap_exceptions
-async def confirm_meta_bet(
-        auth_token: str,
-        battle_id: str,
-        amount: float,
-        pay_txid: str
-) -> PveBattleInfo:
-    player = players.get_from_token(auth_token)
-    logger.debug(f'New PVE META bet for {player.id}, battle_id = {battle_id}, amount = {amount}.')
-
-    battle = db.battles.get_by_primary_key(battle_id)
-    if battle.has_started():
-        raise HTTPException(status_code=420, detail=f'Battle {battle_id} has already started!')
-
-    meta_bet = rewards.verify_bet(player, amount, pay_txid)
-    battle = update_pve(battle, meta_bet)
-
-    return battle_to_pve_battle(battle, player).to_info()
 
 
 # PLAYER API

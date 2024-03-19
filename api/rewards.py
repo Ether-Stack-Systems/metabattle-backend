@@ -43,6 +43,7 @@ def create_bet(player: Player, amount: float, battle_id: str | None = None) -> M
     logger.debug(f'Creating bet for {player.id} with {amount} META')
     meta_bet = MetaBet(
         player_id=player.id,
+        amount=amount,
         amount_micros=amount_to_micros(amount),
         battle_id=battle_id
     )

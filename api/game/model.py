@@ -174,6 +174,9 @@ class PveBattle(BaseEntity['PveBattle']):
     def meta_bet_id(self) -> str | None:
         return self.meta_bet.id if self.meta_bet is not None else None
 
+    def has_started(self) -> bool:
+        return len(self.rounds) > 0
+
     def is_ended(self) -> bool:
         return self.end is not None
 

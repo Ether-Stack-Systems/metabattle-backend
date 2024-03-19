@@ -14,10 +14,7 @@ SERVER_API_URL = "https://api.metabattle.app"
 base_url = SERVER_API_URL
 
 # TEST acc
-# player_mnemonic = "come neither teach balance situate dragon between absent mule leader west mask blanket option deny south health update now upon biology luxury loud absorb seminar"
-
-# Cometa 2
-player_mnemonic = "gather price stand index about slide ozone lunar equip pluck day pull aerobic priority stamp success diagram harsh little city tiny hard mobile about alone"
+player_mnemonic = "come neither teach balance situate dragon between absent mule leader west mask blanket option deny south health update now upon biology luxury loud absorb seminar"
 
 player_private_key = mnemonic.to_private_key(player_mnemonic)
 player_address = account.address_from_private_key(player_private_key)
