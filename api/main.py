@@ -13,9 +13,9 @@ from api import auth, db, players, rewards
 from api.blockchain import treasury_address
 from api.blockchain.meta_token import META_ASA_ID
 from api.blockchain.model import MetaReward
-from api.game.model import Move, Battle, RoundResult, PveBattleInfo, PveBattle, ALL_MOVES, \
+from api.game.model import Move, RoundResult, PveBattleInfo, PveBattle, ALL_MOVES, \
     get_round_result, PveRound, PveEnd
-from api.game.pve import create_pve, update_pve
+from api.game.pve import create_pve, update_pve, battle_to_pve_battle
 from api.metapunks import MetapunkInfo, get_wallet_metapunks
 from api.migration import migrate
 from api.model import PlayerInfo
@@ -24,7 +24,7 @@ from env import settings
 
 app = FastAPI(
     title='MetaBattle API',
-    version='0.6.0',
+    version='0.6.2',
     debug=True
 )
 app.add_middleware(
@@ -101,22 +101,6 @@ async def obtain_auth_token(
 
 
 # PVE API
-
-class PveStart(BaseModel):
-    battle_id: str
-    max_score: int
-    meta_prize_amount: float
-
-    @classmethod
-    def from_battle(cls, battle: Battle) -> 'PveStart':
-        # TODO: store it in battle
-        meta_prize = settings.pve_meta_reward_amount if battle.meta_bet is None else battle.meta_bet.amount
-        return cls(
-            battle_id=battle.id,
-            max_score=battle.max_score,
-            meta_prize_amount=meta_prize
-        )
-
 
 @app.post('/pve/start', tags=['PVE'])
 @wrap_exceptions
@@ -285,7 +269,7 @@ async def confirm_meta_bet(
         battle_id: str,
         amount: float,
         pay_txid: str
-) -> PveStart:
+) -> PveBattleInfo:
     player = players.get_from_token(auth_token)
     logger.debug(f'New PVE META bet for {player.id}, battle_id = {battle_id}, amount = {amount}.')
 
@@ -296,7 +280,7 @@ async def confirm_meta_bet(
     meta_bet = rewards.verify_bet(player, amount, pay_txid)
     battle = update_pve(battle, meta_bet)
 
-    return PveStart.from_battle(battle)
+    return battle_to_pve_battle(battle, player).to_info()
 
 
 # PLAYER API
@@ -308,14 +292,14 @@ async def get_player_by_auth_token(auth_token: str) -> PlayerInfo:
     return player.to_info()
 
 
-@app.get('/player/current-pve', tags=['Player'])
+@app.get('/player/current-pve', tags=['Deprecated'])
 @wrap_exceptions
 async def get_player_current_battle(auth_token: str) -> PveBattleInfo | None:
     player = players.get_updated_from_token(auth_token)
     return player.current_pve_battle
 
 
-@app.get('/player/metapunks', tags=['Player'])
+@app.get('/player/metapunks', tags=['Deprecated'])
 @wrap_exceptions
 async def get_player_metapunks(player_id: str) -> list[MetapunkInfo]:
     return get_wallet_metapunks(player_id)
@@ -336,7 +320,7 @@ async def get_all_players(password: str) -> list[PlayerInfo]:
 
 
 # TODO: check
-@app.post('/player/resend_rewards', tags=['Admin'])
+@app.post('/rewards/resend', tags=['Admin'])
 @wrap_exceptions
 async def resend_player_failed_rewards(password: str, player_id: str) -> list[MetaReward]:
     check_admin_password(password)

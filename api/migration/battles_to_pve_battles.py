@@ -1,10 +1,7 @@
 import logging
 
 from api import db
-from api.blockchain.meta_token import amount_to_micros
-from api.blockchain.model import MetaBetInfo
-from api.game.model import PveBattle, battle_round_to_pve_round, battle_end_to_pve_end
-from api.game.pve import calculate_meta_prize_amount
+from api.game.pve import battle_to_pve_battle
 
 logger = logging.getLogger(__name__)
 
@@ -31,21 +28,7 @@ def migrate_battles_to_pve_battles():
     for battle in battles_to_migrate:
         try:
             player = player_by_id[battle.p1_id]
-            meta_bet = None if battle.meta_bet is None else MetaBetInfo(
-                amount=battle.meta_bet.amount,
-                amount_micros=amount_to_micros(battle.meta_bet.amount),
-                id=battle.meta_bet.p1_bet_id,
-            )
-            pve_battle = PveBattle(
-                id=battle.id,
-                created=battle.created,
-                player_id=player.id,
-                max_score=battle.max_score,
-                meta_prize_amount=calculate_meta_prize_amount(player, battle.meta_bet),
-                meta_bet=meta_bet,
-                rounds=[battle_round_to_pve_round(r) for r in battle.rounds],
-                end=battle_end_to_pve_end(battle.result)
-            )
+            pve_battle = battle_to_pve_battle(battle, player)
             db.pve_battles.create(pve_battle)
             migrated_cnt += 1
         except Exception as e:

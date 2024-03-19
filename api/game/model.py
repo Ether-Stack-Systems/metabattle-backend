@@ -172,36 +172,3 @@ class PveBattle(BaseEntity['PveBattle']):
             rounds=self.rounds,
             end=self.end
         )
-
-
-def battle_round_to_pve_round(battle_round: BattleRound) -> PveRound:
-    return PveRound(
-        move=battle_round.p1_move,
-        pc_move=battle_round.p2_move,
-        score=battle_round.p1_score,
-        pc_score=battle_round.p2_score,
-        result=get_round_result(battle_round.p1_move, battle_round.p2_move)
-    )
-
-
-def battle_end_to_pve_end(result: BattleEnd | None) -> PveEnd | None:
-    if result is None:
-        return None
-    return PveEnd(
-        result=BattleResult.LOSE if result.winner_id == PC_ID else BattleResult.WIN,
-        score=result.p1_score,
-        pc_score=result.p2_score,
-        meta_earned=result.meta_earned
-    )
-
-
-def dict_to_pve_battle(data: dict) -> PveBattle:
-    return PveBattle(
-        id=data['id'],
-        player_id=data['player_id'],
-        max_score=data['max_score'],
-        meta_prize_amount=data['meta_prize_amount'],
-        meta_bet=data['meta_bet'],
-        rounds=[PveRound.from_dict(r) for r in data['rounds']],
-        end=data['end']
-    )

@@ -6,6 +6,7 @@ from api.blockchain.meta_token import amount_to_micros
 from api.blockchain.model import MetaReward, MetaBet
 from api.model import Player
 from api.util import entity_id_from_metabattle_id
+from env import settings
 
 logger = logging.getLogger(__name__)
 
@@ -63,3 +64,11 @@ def verify_bet(player: Player, amount: float, txid: str) -> MetaBet:
     meta_bet.pay_txid = txid
     db.meta_bets.update(meta_bet)
     return meta_bet
+
+
+def calculate_meta_prize_amount(player: Player, meta_bet: MetaBet | None = None) -> float:
+    if meta_bet is not None:
+        # TODO: take fees here
+        return meta_bet.amount * 2
+    metapunks_multiplier = 3 if len(player.metapunk_ids) > 0 else 1
+    return settings.pve_meta_reward_amount * metapunks_multiplier
