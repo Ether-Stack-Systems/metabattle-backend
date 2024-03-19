@@ -283,13 +283,6 @@ def check_admin_password(password: str) -> None:
         raise HTTPException(status_code=401, detail='Wrong admin password!')
 
 
-@app.get('/players', tags=['Admin'])
-@wrap_exceptions
-async def get_all_players(password: str) -> list[PlayerInfo]:
-    check_admin_password(password)
-    return [p.to_info() for p in db.players.get_all()]
-
-
 # TODO: check
 @app.post('/rewards/resend', tags=['Admin'])
 @wrap_exceptions
