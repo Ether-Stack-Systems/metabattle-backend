@@ -13,19 +13,23 @@ SERVER_API_URL = "https://api.metabattle.app"
 
 base_url = SERVER_API_URL
 
-# Player Algorand address and private key (replace with your actual values)
-player_mnemonic = "come neither teach balance situate dragon between absent mule leader west mask blanket option deny south health update now upon biology luxury loud absorb seminar"
+# TEST acc
+# player_mnemonic = "come neither teach balance situate dragon between absent mule leader west mask blanket option deny south health update now upon biology luxury loud absorb seminar"
+
+# Cometa 2
+player_mnemonic = "gather price stand index about slide ozone lunar equip pluck day pull aerobic priority stamp success diagram harsh little city tiny hard mobile about alone"
+
 player_private_key = mnemonic.to_private_key(player_mnemonic)
 player_address = account.address_from_private_key(player_private_key)
+print(f"Player address: {player_address}")
 
 # Get verification code
 response = requests.post(f"{base_url}/auth/verify", params={"algo_address": player_address})
 verification_code = response.json()["verification_code"]
-print(f"Verification code: {verification_code}", "\n")
+print(f"Verification code: {verification_code}")
 
 # Build and sign verification transaction
 params = algod_client.suggested_params()
-# note = f"{verification_code}".encode()
 note = f"{verification_code}"
 unsigned_txn = transaction.PaymentTxn(player_address, params, player_address, 0, None, note)
 signed_txn = unsigned_txn.sign(player_private_key)
@@ -47,7 +51,7 @@ response = requests.post(f"{base_url}/auth/token", params={
 auth_token = response.json()["access_token"]
 print(f"Authentication token: {auth_token}")
 
-BATTLES_TO_PLAY = 100
+BATTLES_TO_PLAY = 1000
 battles_played = 0
 start_time = datetime.now()
 print(f"Starting {BATTLES_TO_PLAY} PVE battles, time = {start_time}", "\n")
@@ -55,13 +59,17 @@ print(f"Starting {BATTLES_TO_PLAY} PVE battles, time = {start_time}", "\n")
 try:
     for i in range(BATTLES_TO_PLAY):
         # Start a new PVE battle
-        response = requests.post(f"{base_url}/pve/start", params={"auth_token": auth_token})
         # TODO: remove after API migration
-        if base_url == LOCAL_API_URL:
-            battle_id = response.json()["id"]
-        else:
-            battle_id = response.json()["battle_id"]
-        print(f"New PVE battle started with ID: {battle_id}")
+        response = requests.post(f"{base_url}/pve/start", params={"auth_token": auth_token})
+
+        if response.status_code == 420:
+            print(f"Error starting PVE #{i}: {response.json()}, {response}, {response.text}")
+            break
+
+        battle_info = response.json()
+        print(f"PVE battle #{i + 1} started: {battle_info}")
+        battle_id = battle_info["id"]
+        print(f"PVE battle #{i + 1} started with ID: {battle_id}")
 
         while True:
             move = "rock"  # Example move

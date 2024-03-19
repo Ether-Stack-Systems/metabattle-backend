@@ -5,7 +5,7 @@ from api import db, rewards
 from api.blockchain.meta_token import amount_to_micros
 from api.blockchain.model import MetaBet, MetaBetInfo
 from api.game.model import Battle, PveBattle, BattleEnd, PveRound, BattleResult, PveEnd, \
-    get_round_result, BattleRound, RoundResult, ALL_MOVES, Move
+    get_round_result, BattleRound, RoundResult, ALL_MOVES, Move, get_round_score
 from api.model import Player
 from api.rewards import calculate_meta_prize_amount
 
@@ -32,8 +32,7 @@ def create_pve_battle(player: Player, max_score: int = 1, meta_bet: MetaBet | No
     return pve
 
 
-def update_pve_battle(pve_battle_id: str, pve_round: PveRound) -> PveBattle:
-    pve_battle = db.pve_battles.get_by_primary_key(pve_battle_id)
+def update_pve_battle(pve_battle: PveBattle, pve_round: PveRound) -> PveBattle:
     pve_battle.rounds.append(pve_round)
 
     if pve_round.score == pve_battle.max_score:
@@ -79,15 +78,14 @@ def record_player_pve(pve_battle: PveBattle, player: Player) -> Player:
 
 
 def process_pve_round(player: Player, move: Move) -> PveBattle:
-    pve_info = player.current_pve_battle
+    pve_battle = db.pve_battles.get_by_primary_key(player.current_pve_battle.id)
     pc_move = random.choice(ALL_MOVES)
 
     round_result = get_round_result(move, pc_move)
-    score = 1 if round_result == RoundResult.WIN else 0
-    pc_score = 1 if round_result == RoundResult.LOSE else 0
-    if len(pve_info.rounds) > 0:
-        score += pve_info.rounds[-1].score
-        pc_score += pve_info.rounds[-1].pc_score
+    score, pc_score = get_round_score(move, pc_move)
+    if len(pve_battle.rounds) > 0:
+        score += pve_battle.rounds[-1].score
+        pc_score += pve_battle.rounds[-1].pc_score
 
     pve_round = PveRound(
         move=move,
@@ -96,8 +94,7 @@ def process_pve_round(player: Player, move: Move) -> PveBattle:
         score=score,
         pc_score=pc_score
     )
-    pve_battle = update_pve_battle(pve_info.id, pve_round)
-
+    pve_battle = update_pve_battle(pve_battle, pve_round)
     if pve_battle.is_ended():
         _ = record_player_pve(pve_battle, player)
 
