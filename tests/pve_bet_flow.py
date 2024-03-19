@@ -16,7 +16,7 @@ base_url = "http://localhost:5228"
 auth_token = ""
 META_ASA_ID = 712012773
 
-# Function to send a payment transaction
+
 def send_payment(sender_private_key, receiver_address, amount, note):
     sender_address = algosdk.account.address_from_private_key(sender_private_key)
     params = algod_client.suggested_params()
@@ -33,19 +33,20 @@ def send_payment(sender_private_key, receiver_address, amount, note):
     print(f"Payment sent with txid: {txid}")
     return txid
 
+
 # Create a new PVE battle
-# response = requests.post(f"{base_url}/pve/start", json={}, headers={"Authorization": f"Bearer {auth_token}"})
 response = requests.post(f"{base_url}/pve/start?auth_token={auth_token}")
 battle_id = response.json()["battle_id"]
 print(f"New PVE battle created with ID: {battle_id}", "\n")
 
+
 # Place a META bet
-amount = 10.0  # Amount to bet
-# response = requests.post(f"{base_url}/pve/bet/place", json={"battle_id": battle_id, "amount": amount}, headers={"Authorization": f"Bearer {auth_token}"})
+amount = 10.0
 response = requests.post(f"{base_url}/pve/bet/place?auth_token={auth_token}&battle_id={battle_id}&amount={amount}")
 pay_tx_info = response.json()["pay_tx"]
 print(f"META bet placed. Payment transaction info: {pay_tx_info}", "\n")
 print()
+
 
 # Send the payment transaction
 sender_mnemonic = ""  # Replace with your actual private key
@@ -58,18 +59,15 @@ except Exception as e:
     print(e)
     exit(1)
 
+
 # Confirm the META bet
-# response = requests.post(f"{base_url}/pve/bet/confirm", json={"battle_id": battle_id, "amount": amount, "pay_txid": pay_txid}, headers={"Authorization": f"Bearer {auth_token}"})
 response = requests.post(f"{base_url}/pve/bet/confirm?auth_token={auth_token}&battle_id={battle_id}&amount={amount}&pay_txid={pay_txid}")
 print("META bet confirmed.", "\n")
 
-# Play the PVE battle rounds until the end
 while True:
-    # Make a move (replace with your actual move selection logic)
     move = "rock"  # Example move
 
     # Send the move to the API
-    # response = requests.post(f"{base_url}/pve/round", json={"battle_id": battle_id, "move": move}, headers={"Authorization": f"Bearer {auth_token}"})
     response = requests.post(f"{base_url}/pve/round?auth_token={auth_token}&battle_id={battle_id}&move={move}")
     battle_state = response.json()
 
