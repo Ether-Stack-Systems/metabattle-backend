@@ -1,11 +1,11 @@
 import logging
 import random
-from datetime import datetime, timedelta
 
 from api import db, rewards
-from api.game.battle import create_battle, process_battle_round_by_id, process_battle_round
-from api.game.model import Battle, Move, BattleResult, ALL_MOVES, BattleMetaBet
-from api.model import Player, MetaBet
+from api.blockchain.model import MetaBet
+from api.game.battle import process_battle_round_by_id, process_battle_round
+from api.game.model import Battle, Move, ALL_MOVES, BattleMetaBet, PveBattle, BattleEnd
+from api.model import Player
 from env import settings
 
 PC_ID = 'pc'
@@ -23,19 +23,30 @@ def get_pve_bet_info(meta_bet: MetaBet | None) -> BattleMetaBet | None:
     )
 
 
-def create_pve(player: Player, max_score: int = 1, meta_bet: MetaBet | None = None) -> Battle:
-    battle = create_battle(
-        p1_id=player.id,
-        p2_id=PC_ID,
+def calculate_meta_prize_amount(player: Player, meta_bet: MetaBet | None = None) -> float:
+    if meta_bet is not None:
+        # TODO: take fees here
+        return meta_bet.amount * 2
+    metapunks_multiplier = 3 if len(player.metapunk_ids) > 0 else 1
+    return settings.pve_meta_reward_amount * metapunks_multiplier
+
+
+def create_pve(player: Player, max_score: int = 1, meta_bet: MetaBet | None = None) -> PveBattle:
+    pve = PveBattle(
+        player_id=player.id,
         max_score=max_score,
-        meta_bet=get_pve_bet_info(meta_bet)
+        meta_prize_amount=calculate_meta_prize_amount(player, meta_bet),
+        meta_bet=meta_bet.to_info() if meta_bet is not None else None
     )
-    player.current_battle_id = battle.id
+    db.pve_battles.create(pve)
+    # TODO: remove after migration to current_pve_battle
+    player.current_battle_id = pve.id
+    player.current_pve_battle = pve.to_info()
     db.players.update(player)
     if meta_bet is not None:
-        meta_bet.battle_id = battle.id
+        meta_bet.battle_id = pve.id
         db.meta_bets.update(meta_bet)
-    return battle
+    return pve
 
 
 def update_pve(battle: Battle, meta_bet: MetaBet | None) -> Battle:
@@ -89,7 +100,7 @@ def process_pve_battle(battle: Battle, player: Player, player_move: Move) -> Bat
 
     player = record_player_pve(battle, player)
     meta_earned = pay_reward(battle, player)
-    battle.result = BattleResult(
+    battle.result = BattleEnd(
         winner_id=battle.winner_id,
         p1_score=battle.rounds[-1].p1_score,
         p2_score=battle.rounds[-1].p2_score,
@@ -106,80 +117,3 @@ def process_pve_battle_by_id(battle_id: str, player: Player, player_move: Move) 
         raise ValueError(f'Battle {battle_id} is already finished')
 
     return process_pve_battle(battle, player, player_move)
-
-
-def is_able_to_pve_nft(player: Player) -> bool:
-    if len(player.metapunk_ids) == 0:
-        return True
-
-    to_time = datetime.now()
-    from_time = to_time - settings.pve_limit_period
-
-    for metapunk_id in player.metapunk_ids:
-        nft_battle_count = db.metapunk_battles.count(
-            metapunk_id=metapunk_id,
-            created={'$gt': from_time, '$lt': to_time}
-        )
-        if nft_battle_count >= settings.pve_battles_limit:
-            return False
-
-    return True
-
-
-def calculate_pve_delay_nft(player: Player) -> timedelta | None:
-    if len(player.metapunk_ids) == 0:
-        return None
-
-    to_time = datetime.now()
-    from_time = to_time - settings.pve_limit_period
-    delay = None
-
-    for metapunk_id in player.metapunk_ids:
-        nft_battles = db.metapunk_battles.get_many(
-            metapunk_id=metapunk_id,
-            created={'$gt': from_time, '$lt': to_time}
-        )
-        if len(nft_battles) < settings.pve_battles_limit:
-            continue
-
-        the_battle = nft_battles[-settings.pve_battles_limit]
-        battle_delay = to_time - the_battle.created
-        if delay is None or battle_delay > delay:
-            delay = battle_delay
-
-    return delay
-
-
-def is_able_to_pve(player: Player) -> bool:
-    to_time = datetime.now()
-    from_time = to_time - settings.pve_limit_period
-    player_battle_count = db.battles.count(
-        p1_id=player.id,
-        created={'$gt': from_time, '$lt': to_time}
-    )
-    logger.debug(f'Player {player.id} has {player_battle_count} battles in the last {settings.pve_limit_period}.')
-    return player_battle_count < settings.pve_battles_limit
-
-
-def calculate_pve_delay(player: Player) -> timedelta | None:
-    to_time = datetime.now()
-    from_time = to_time - settings.pve_limit_period
-    player_battles = db.battles.get_many(
-        p1_id=player.id,
-        created={'$gt': from_time, '$lt': to_time}
-    )
-    if len(player_battles) < settings.pve_battles_limit:
-        return None
-
-    the_battle = player_battles[-settings.pve_battles_limit]
-    return to_time - the_battle.created
-
-
-def calculate_pve_delay_seconds(player: Player) -> int | None:
-    if player.day_battle_count is None or player.day_battle_count < settings.pve_battles_limit:
-        return None
-
-    today_time = datetime.now().time()
-    day_seconds = 24 * 60 * 60
-    today_seconds = today_time.hour * 60 * 60 + today_time.minute * 60 + today_time.second
-    return day_seconds - today_seconds

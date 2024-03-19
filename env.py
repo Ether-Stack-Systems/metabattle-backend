@@ -6,22 +6,21 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     service_name: str
 
-    jwt_secret_key: str
-    admin_password: str
-
-    server_port: int = 5000
-    workers_num: int = 1
-
     mongodb_host: str
     mongodb_port: int
+    migrate: bool = True
 
     algo_mnemonic: str
     algod_address: str
     algod_token: str
     algo_indexer_address: str
 
+    server_port: int = 5000
+    workers_num: int = 1
     cors_allowed_origins: list[str] = ['*']
     log_level: str = 'INFO'
+    jwt_secret_key: str
+    admin_password: str
 
     log_to_airtable: bool = False
     airtable_api_key: str

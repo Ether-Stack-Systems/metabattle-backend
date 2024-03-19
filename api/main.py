@@ -1,4 +1,5 @@
 import logging
+import random
 import traceback
 from functools import wraps
 
@@ -11,16 +12,19 @@ from starlette.middleware.cors import CORSMiddleware
 from api import auth, db, players, rewards
 from api.blockchain import treasury_address
 from api.blockchain.meta_token import META_ASA_ID
-from api.game.model import Move, Battle, BattleRound, RoundResult
-from api.game.pve import create_pve, PC_ID, process_pve_battle_by_id, calculate_pve_delay_seconds, update_pve
+from api.blockchain.model import MetaReward
+from api.game.model import Move, Battle, RoundResult, PveBattleInfo, PveBattle, ALL_MOVES, \
+    get_round_result, PveRound, PveEnd
+from api.game.pve import create_pve, update_pve
 from api.metapunks import MetapunkInfo, get_wallet_metapunks
-from api.model import Player, MetaReward
+from api.migration import migrate
+from api.model import Player
 from api.util import entity_id_to_metabattle_id
 from env import settings
 
 app = FastAPI(
     title='MetaBattle API',
-    version='0.5.1',
+    version='0.6.0',
     debug=True
 )
 app.add_middleware(
@@ -114,97 +118,105 @@ class PveStart(BaseModel):
         )
 
 
-class MetaBetPayment(BaseModel):
-    amount: float
-    transfer_txid: str
-
-
-class PveParams(BaseModel):
-    paid_meta_bet: MetaBetPayment | None = None
-
-
 @app.post('/pve/start', tags=['PVE'])
 @wrap_exceptions
 async def start_new_pve_battle(
-        auth_token: str,
-        params: PveParams | None = None
-) -> PveStart:
-    player = players.get_from_token(auth_token)
-    player_delay = calculate_pve_delay_seconds(player)
-    if player_delay is not None:
-        raise HTTPException(status_code=420, detail=f'PVE is not available for {player_delay} seconds!')
-    logger.debug(f'New PVE battle for {player.id}, params = {params}.')
+        auth_token: str
+) -> PveBattleInfo:
+    player = players.get_updated_from_token(auth_token)
+    if player.pve_delay_seconds is not None:
+        raise HTTPException(status_code=420, detail=f'PVE is not available for {player.pve_delay_seconds} seconds!')
+    logger.debug(f'New PVE battle for {player.id}!')
 
-    meta_bet = None
-    if params is not None and params.paid_meta_bet is not None:
-        meta_bet = rewards.verify_bet(player, params.paid_meta_bet.amount, params.paid_meta_bet.transfer_txid)
-
-    battle = create_pve(player=player, max_score=settings.pve_max_score, meta_bet=meta_bet)
+    battle = create_pve(player=player, max_score=settings.pve_max_score)
     logger.debug(f'New PVE battle created: {battle.to_dict()}')
 
-    return PveStart.from_battle(battle)
+    return battle.to_info()
+
+# TODO: remove, preserve backwards compatibility
+# @app.post('/pve/start', tags=['PVE'])
+# @wrap_exceptions
+# async def start_new_pve_battle(
+#         auth_token: str,
+#         params: PveParams | None = None
+# ) -> PveBattleInfo:
+#     player = players.get_updated_from_token(auth_token)
+#     if player.pve_delay_seconds is not None:
+#         raise HTTPException(status_code=420, detail=f'PVE is not available for {player_delay} seconds!')
+#     logger.debug(f'New PVE battle for {player.id}, params = {params}.')
+#
+#     meta_bet = None
+#     if params is not None and params.paid_meta_bet is not None:
+#         meta_bet = rewards.verify_bet(player, params.paid_meta_bet.amount, params.paid_meta_bet.transfer_txid)
+#
+#     battle = create_pve(player=player, max_score=settings.pve_max_score, meta_bet=meta_bet)
+#     logger.debug(f'New PVE battle created: {battle.to_dict()}')
+#
+#     return PveStart.from_battle(battle)
 
 
-class PveRound(BaseModel):
-    move: Move
-    pc_move: Move
-    score: int
-    pc_score: int
-    result: RoundResult
+def update_pve_battle(pve_battle_id: str, pve_round: PveRound) -> PveBattle:
+    pve_battle = db.pve_battles.get_by_primary_key(pve_battle_id)
+    pve_battle.rounds.append(pve_round)
 
-    @classmethod
-    def from_battle_round(cls, battle_round: BattleRound) -> 'PveRound':
-        if battle_round.winner_id is None:
-            result = RoundResult.DRAW
-        else:
-            result = RoundResult.LOSE if battle_round.winner_id == PC_ID else RoundResult.WIN
-        return cls(
-            move=battle_round.p1_move,
-            pc_move=battle_round.p2_move,
-            score=battle_round.p1_score,
-            pc_score=battle_round.p2_score,
-            result=result
+    if pve_round.score == pve_battle.max_score:
+        pve_battle.end = PveEnd(
+            result=RoundResult.WIN,
+            score=pve_round.score,
+            pc_score=pve_round.pc_score,
+            meta_earned=pve_battle.meta_prize_amount
+        )
+    elif pve_round.pc_score == pve_battle.max_score:
+        pve_battle.end = PveEnd(
+            result=RoundResult.LOSE,
+            score=pve_round.score,
+            pc_score=pve_round.pc_score,
+            meta_earned=None
         )
 
-
-class PveEnd(BaseModel):
-    result: RoundResult
-    meta_earned: float | None = None
-    score: int
-    pc_score: int
+    db.pve_battles.update(pve_battle)
+    return pve_battle
 
 
-class PveBattle(BaseModel):
-    rounds: list[PveRound]
-    end: PveEnd | None = None
+def pve_play_round(pve_info: PveBattleInfo, move: Move) -> PveBattle:
+    pc_move = random.choice(ALL_MOVES)
 
+    round_result = get_round_result(move, pc_move)
+    score = 1 if round_result == RoundResult.WIN else 0
+    pc_score = 1 if round_result == RoundResult.LOSE else 0
+    if len(pve_info.rounds) > 0:
+        score += pve_info.rounds[-1].score
+        pc_score += pve_info.rounds[-1].pc_score
 
-def build_pve_battle_response(battle: Battle | None) -> PveBattle | None:
-    if battle is None:
-        return None
-    rounds = [PveRound.from_battle_round(r) for r in battle.rounds]
-    end = None
-    if battle.result is not None:
-        end = PveEnd(
-            result=RoundResult.WIN if battle.winner_id == battle.p1_id else RoundResult.LOSE,
-            meta_earned=battle.result.meta_earned,
-            score=battle.rounds[-1].p1_score,
-            pc_score=battle.rounds[-1].p2_score
-        )
-    return PveBattle(rounds=rounds, end=end)
+    pve_round = PveRound(
+        move=move,
+        pc_move=pc_move,
+        result=round_result,
+        score=score,
+        pc_score=pc_score
+    )
+    pve_battle = update_pve_battle(pve_info.id, pve_round)
+
+    # TODO: pay meta if ended
+
+    return pve_battle
 
 
 @app.post('/pve/round', tags=['PVE'])
 @wrap_exceptions
 async def process_pve_battle_round(
         auth_token: str,
-        battle_id: str,
+        battle_id: str,  # TODO: remove after migration
         move: Move
-) -> PveBattle:
+) -> PveBattleInfo:
     player = players.get_updated_from_token(auth_token)
-    logger.debug(f'PVE round for user {player.id}, battle {battle_id}, player_move = {move}.')
-    battle = process_pve_battle_by_id(battle_id, player, move)
-    return build_pve_battle_response(battle)
+    if player.current_pve_battle is None:
+        raise HTTPException(status_code=420, detail=f'No active PVE battle for {player.id}!')
+    logger.debug(f'PVE round for user {player.id}, battle {player.current_pve_battle.id}, player_move = {move}.')
+
+    pve_battle = pve_play_round(player.current_pve_battle, move)
+
+    return pve_battle.to_info()
 
 
 class PlayerStats(BaseModel):
@@ -332,19 +344,16 @@ async def get_player_by_auth_token(auth_token: str) -> PlayerInfo:
         meta_opted_in=player.meta_opted_in,
         pve_count=player.pve_count,
         pve_won=player.pve_won,
-        delay_before_next_pve_seconds=calculate_pve_delay_seconds(player),
+        delay_before_next_pve_seconds=player.pve_delay_seconds,
         current_battle_id=player.current_battle_id
     )
 
 
 @app.get('/player/current-pve', tags=['Player'])
 @wrap_exceptions
-async def get_player_current_battle(auth_token: str) -> PveBattle | None:
-    player = players.get_from_token(auth_token)
-    if player.current_battle_id is None:
-        return None
-    current_pve = db.battles.get_by_primary_key(player.current_battle_id)
-    return build_pve_battle_response(current_pve)
+async def get_player_current_battle(auth_token: str) -> PveBattleInfo | None:
+    player = players.get_updated_from_token(auth_token)
+    return player.current_pve_battle
 
 
 @app.get('/player/metapunks', tags=['Player'])
@@ -402,9 +411,9 @@ class DbGetParams(BaseModel):
     reverse: bool = False
 
 
-@app.post('/entities', tags=['Admin'])
+@app.post('/db/get_many', tags=['DB'])
 @wrap_exceptions
-async def get_any_entities_by_dict(
+async def get_any_entities_by_dict_query(
         password: str,
         params: DbGetParams
 ) -> list[dict]:
@@ -426,7 +435,7 @@ class DbCountParams(BaseModel):
     query: dict = {}
 
 
-@app.post('/entities/count', tags=['Admin'])
+@app.post('/db/count', tags=['DB'])
 @wrap_exceptions
 async def get_entity_count(
         password: str,
@@ -445,4 +454,6 @@ async def get_entity_count(
 # TODO: admin methods to simulate several games in a row
 
 if __name__ == '__main__':
+    migrate()
+
     uvicorn.run('api.main:app', host='0.0.0.0', port=settings.server_port, workers=settings.workers_num)

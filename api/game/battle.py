@@ -1,5 +1,5 @@
 from api import db
-from api.game.model import Battle, BattleRound, Move, get_winner_id, BattleResult, BattleMetaBet
+from api.game.model import Battle, BattleRound, Move, get_winner_id, BattleMetaBet, BattleEnd
 
 
 def create_battle(p1_id: str, p2_id: str, max_score: int = 1, meta_bet: BattleMetaBet | None = None) -> Battle:
@@ -47,17 +47,17 @@ def update_battle(battle: Battle, round: BattleRound) -> Battle:
 
     # TODO: refactor
     if round.p1_score == battle.max_score:
-        battle.result = BattleResult(winner_id=battle.p1_id,
-                                     p1_score=round.p1_score,
-                                     p2_score=round.p2_score,
-                                     meta_earned=None
-                                     )
+        battle.result = BattleEnd(winner_id=battle.p1_id,
+                                  p1_score=round.p1_score,
+                                  p2_score=round.p2_score,
+                                  meta_earned=None
+                                  )
     elif round.p2_score == battle.max_score:
-        battle.result = BattleResult(winner_id=battle.p2_id,
-                                     p1_score=round.p1_score,
-                                     p2_score=round.p2_score,
-                                     meta_earned=None
-                                     )
+        battle.result = BattleEnd(winner_id=battle.p2_id,
+                                  p1_score=round.p1_score,
+                                  p2_score=round.p2_score,
+                                  meta_earned=None
+                                  )
 
     db.battles.update(battle)
     return battle

@@ -2,9 +2,10 @@ from typing import TypeVar
 
 from pymongo import MongoClient
 
+from api.blockchain.model import MetaReward, MetaBet
 from api.classes import DbManager
-from api.game.model import Battle
-from api.model import AuthVerification, Player, MetaReward, MetaBet, MetapunkBattle
+from api.game.model import Battle, PveBattle
+from api.model import AuthVerification, Player, MetapunkBattle
 from env import settings
 
 
@@ -27,6 +28,7 @@ def get_collection(name: str) -> DbManager[EntityT] | None:
 auth_verifications = new_collection('auth_verifications', AuthVerification)
 players = new_collection('players', Player)
 battles = new_collection('battles', Battle)
+pve_battles = new_collection('pve_battles', PveBattle)
 meta_rewards = new_collection('meta_rewards', MetaReward)
 meta_bets = new_collection('meta_bets', MetaBet)
 metapunk_battles = new_collection('metapunk_battles', MetapunkBattle)

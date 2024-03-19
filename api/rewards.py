@@ -3,7 +3,8 @@ import logging
 from api import db
 from api.blockchain import treasury_address, meta_token
 from api.blockchain.meta_token import amount_to_micros
-from api.model import Player, MetaReward, MetaBet
+from api.blockchain.model import MetaReward, MetaBet
+from api.model import Player
 from api.util import entity_id_from_metabattle_id
 
 logger = logging.getLogger(__name__)
