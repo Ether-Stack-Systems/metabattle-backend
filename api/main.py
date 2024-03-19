@@ -199,8 +199,7 @@ class PlayerStats(BaseModel):
 
 @app.get('/pve/leaderboard', tags=['PVE'])
 @wrap_exceptions
-async def get_pve_leaderboard(password: str) -> list[PlayerStats]:
-    check_admin_password(password)
+async def get_pve_leaderboard(max_count: int | None = None) -> list[PlayerStats]:
     all_players = db.players.get_all()
     player_infos = []
     for player in all_players:
@@ -210,7 +209,9 @@ async def get_pve_leaderboard(password: str) -> list[PlayerStats]:
             pve_count=player.pve_count,
             pve_won=player.pve_won
         ))
-    player_infos = sorted(player_infos, key=lambda p: p.pve_won, reverse=True)
+    player_infos = sorted(player_infos, key=lambda p: p.pve_count, reverse=True)
+    if max_count is not None:
+        player_infos = player_infos[:max_count]
     return player_infos
 
 
