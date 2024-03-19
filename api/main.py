@@ -1,5 +1,4 @@
 import logging
-import random
 import traceback
 from functools import wraps
 
@@ -12,10 +11,9 @@ from starlette.middleware.cors import CORSMiddleware
 from api import auth, db, players, rewards
 from api.blockchain import treasury_address
 from api.blockchain.meta_token import META_ASA_ID
-from api.blockchain.model import MetaReward
-from api.game.model import Move, RoundResult, PveBattleInfo, PveBattle, ALL_MOVES, \
-    get_round_result, PveRound, PveEnd
-from api.game.pve import create_pve, update_pve, battle_to_pve_battle
+from api.blockchain.model import MetaReward, MetaBet
+from api.game.model import Move, PveBattleInfo, Battle, BattleMetaBet
+from api.game.pve import create_pve_battle, battle_to_pve_battle, process_pve_round
 from api.metapunks import MetapunkInfo, get_wallet_metapunks
 from api.migration import migrate
 from api.model import PlayerInfo
@@ -24,7 +22,7 @@ from env import settings
 
 app = FastAPI(
     title='MetaBattle API',
-    version='0.6.2',
+    version='0.6.3',
     debug=True
 )
 app.add_middleware(
@@ -112,57 +110,10 @@ async def start_new_pve_battle(
         raise HTTPException(status_code=420, detail=f'PVE is not available for {player.pve_delay_seconds} seconds!')
     logger.debug(f'New PVE battle for {player.id}!')
 
-    battle = create_pve(player=player, max_score=settings.pve_max_score)
-    logger.debug(f'New PVE battle created: {battle.to_dict()}')
+    pve_battle = create_pve_battle(player=player, max_score=settings.pve_max_score)
+    logger.debug(f'New PVE battle created: {pve_battle.to_dict()}')
 
-    return battle.to_info()
-
-
-def update_pve_battle(pve_battle_id: str, pve_round: PveRound) -> PveBattle:
-    pve_battle = db.pve_battles.get_by_primary_key(pve_battle_id)
-    pve_battle.rounds.append(pve_round)
-
-    if pve_round.score == pve_battle.max_score:
-        pve_battle.end = PveEnd(
-            result=RoundResult.WIN,
-            score=pve_round.score,
-            pc_score=pve_round.pc_score,
-            meta_earned=pve_battle.meta_prize_amount
-        )
-    elif pve_round.pc_score == pve_battle.max_score:
-        pve_battle.end = PveEnd(
-            result=RoundResult.LOSE,
-            score=pve_round.score,
-            pc_score=pve_round.pc_score,
-            meta_earned=None
-        )
-
-    db.pve_battles.update(pve_battle)
-    return pve_battle
-
-
-def pve_play_round(pve_info: PveBattleInfo, move: Move) -> PveBattle:
-    pc_move = random.choice(ALL_MOVES)
-
-    round_result = get_round_result(move, pc_move)
-    score = 1 if round_result == RoundResult.WIN else 0
-    pc_score = 1 if round_result == RoundResult.LOSE else 0
-    if len(pve_info.rounds) > 0:
-        score += pve_info.rounds[-1].score
-        pc_score += pve_info.rounds[-1].pc_score
-
-    pve_round = PveRound(
-        move=move,
-        pc_move=pc_move,
-        result=round_result,
-        score=score,
-        pc_score=pc_score
-    )
-    pve_battle = update_pve_battle(pve_info.id, pve_round)
-
-    # TODO: pay meta if ended
-
-    return pve_battle
+    return pve_battle.to_info()
 
 
 @app.post('/pve/round', tags=['PVE'])
@@ -177,7 +128,7 @@ async def process_pve_battle_round(
         raise HTTPException(status_code=420, detail=f'No active PVE battle for {player.id}!')
     logger.debug(f'PVE round for user {player.id}, battle {player.current_pve_battle.id}, player_move = {move}.')
 
-    pve_battle = pve_play_round(player.current_pve_battle, move)
+    pve_battle = process_pve_round(player, move)
     return pve_battle.to_info()
 
 
@@ -260,6 +211,26 @@ async def pve_place_meta_bet(
             note=f'{entity_id_to_metabattle_id('bet', meta_bet.id)}'
         )
     )
+
+
+def get_pve_bet_info(meta_bet: MetaBet | None) -> BattleMetaBet | None:
+    if meta_bet is None:
+        return None
+    return BattleMetaBet(
+        amount=meta_bet.amount,
+        p1_bet_id=meta_bet.id,
+        p2_bet_id=None
+    )
+
+
+def update_pve(battle: Battle, meta_bet: MetaBet | None) -> Battle:
+    if meta_bet is not None:
+        if meta_bet.battle_id is None:
+            meta_bet.battle_id = battle.id
+            db.meta_bets.update(meta_bet)
+        battle.meta_bet = get_pve_bet_info(meta_bet)
+        db.battles.update(battle)
+    return battle
 
 
 @app.post('/pve/bet/confirm', tags=['Rewards'])

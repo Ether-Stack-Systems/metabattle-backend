@@ -163,6 +163,16 @@ class PveBattle(BaseEntity['PveBattle']):
     created: datetime = field(default_factory=datetime.now)
     updated: datetime = field(default_factory=datetime.now)
 
+    @property
+    def meta_bet_id(self) -> str | None:
+        return self.meta_bet.id if self.meta_bet is not None else None
+
+    def is_ended(self) -> bool:
+        return self.end is not None
+
+    def player_won(self) -> bool:
+        return self.end is not None and self.end.result == BattleResult.WIN
+
     def to_info(self) -> PveBattleInfo:
         return PveBattleInfo(
             id=self.id,
