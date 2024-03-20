@@ -95,8 +95,12 @@ def process_pve_round(player: Player, move: Move) -> PveBattle:
         pc_score=pc_score
     )
     pve_battle = update_pve_battle(pve_battle, pve_round)
+
     if pve_battle.is_ended():
-        _ = record_player_pve(pve_battle, player)
+        player = record_player_pve(pve_battle, player)
+    else:
+        player.current_pve_battle = pve_battle.to_info()
+        db.players.update(player)
 
     return pve_battle
 
