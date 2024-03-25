@@ -1,11 +1,9 @@
 import logging
-from dataclasses import dataclass
 
 from algosdk import transaction
-from dataclasses_json import dataclass_json
 
 from api.blockchain import algod_client, TREASURY_ADDRESS, TREASURY_PRIVATE_KEY
-from api.blockchain.base import TxInfo, get_transfer_info_with_wait
+from api.blockchain.base import TxInfo, get_transfer_info_with_wait, TX_WAIT_ROUNDS
 from api.classes import MetaError
 from api.classes.meta_exception import ErrorCode
 
@@ -25,8 +23,8 @@ def micros_to_amount(micros: int) -> float:
     return micros / META_MULTIPLIER
 
 
-def send(address: str, amount: float, note: str | None = None) -> str | None:
-    logger.info(f'Sending {amount} META to {address}!')
+def send(address: str, amount: float, note: str | None = None) -> str:
+    logger.debug(f'Sending {amount} META to {address}!')
     amount_micros = amount_to_micros(amount)
 
     params = algod_client.suggested_params()
@@ -43,22 +41,10 @@ def send(address: str, amount: float, note: str | None = None) -> str | None:
 
     return txid
 
-    # TODO: wait?
-    # try:
-    #     transaction.wait_for_confirmation(algod_client, txid, TX_TIMEOUT_ROUNDS)
-    #     return txid
-    # except Exception as e:
-    #     logger.error(e, exc_info=True)
-    #     return None
 
-
-@dataclass_json
-@dataclass
-class TransferInfo:
-    txid: str
-    asa_id: int
-    amount_micros: int
-    note: str | None
+def send_with_wait(address: str, amount: float, note: str | None = None, wait_rounds: int = TX_WAIT_ROUNDS) -> TxInfo:
+    txid = send(address, amount, note)
+    return get_transfer_info_with_wait(txid, wait_rounds=wait_rounds)
 
 
 def verify_transfer(sender: str, receiver: str, txid: str, amount: float) -> TxInfo:

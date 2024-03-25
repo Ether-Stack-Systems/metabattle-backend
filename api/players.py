@@ -44,6 +44,11 @@ def update_player(player: Player) -> Player:
     return player
 
 
+def get_updated(player_id: str) -> Player:
+    player = db.players.get_by_primary_key(player_id)
+    return update_player(player)
+
+
 def get_updated_from_token(auth_token: str) -> Player:
     player = get_from_token(auth_token)
     return update_player(player)

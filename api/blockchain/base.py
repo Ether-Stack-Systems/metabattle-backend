@@ -65,9 +65,9 @@ def get_tx_info_with_wait(txid: str, tx_type: TxType, timeout_rounds: int = TX_W
     )
 
 
-def get_payment_info_with_wait(txid: str, timeout_rounds: int = TX_WAIT_ROUNDS) -> TxInfo:
-    return get_tx_info_with_wait(txid, TxType.PAYMENT, timeout_rounds)
+def get_payment_info_with_wait(txid: str, wait_rounds: int = TX_WAIT_ROUNDS) -> TxInfo:
+    return get_tx_info_with_wait(txid, TxType.PAYMENT, wait_rounds)
 
 
-def get_transfer_info_with_wait(txid: str, timeout_rounds: int = TX_WAIT_ROUNDS) -> TxInfo:
-    return get_tx_info_with_wait(txid, TxType.ASSET_TRANSFER, timeout_rounds)
+def get_transfer_info_with_wait(txid: str, wait_rounds: int = TX_WAIT_ROUNDS) -> TxInfo:
+    return get_tx_info_with_wait(txid, TxType.ASSET_TRANSFER, wait_rounds)

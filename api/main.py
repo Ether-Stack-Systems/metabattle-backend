@@ -275,19 +275,74 @@ def check_admin_password(password: str) -> None:
         raise HTTPException(status_code=401, detail='Wrong admin password!')
 
 
-# TODO: check
+def aggregate_reward_infos(sent_rewards: list[MetaReward], failed_rewards: list[MetaReward]) -> dict:
+    player_txns = {}
+    total_amount = 0
+    for reward in sent_rewards:
+        player_txns.setdefault(reward.player_id, []).append(
+            {
+                'amount': reward.amount,
+                'txid': reward.txid
+            }
+        )
+        total_amount += reward.amount
+    stats = {
+        'sent_count': len(sent_rewards),
+        'error_count': len(failed_rewards),
+        'total_meta_amount': total_amount
+    }
+    logger.info(f'Rewards sent: {stats}')
+    stats['sent_txns'] = player_txns
+    return stats
+
+
 @app.post('/rewards/resend', tags=['Admin'])
 @wrap_exceptions
-async def resend_player_failed_rewards(password: str, player_id: str) -> list[MetaReward]:
+async def resend_player_failed_rewards(password: str, player_id: str | None = None) -> dict:
     check_admin_password(password)
-    player = db.players.get_by_primary_key(player_id)
-    player_rewards = db.meta_rewards.get_many(player_id=player_id, sent=False)
-    successful_rewards = []
-    for reward in player_rewards:
-        sent_reward = rewards.pay_reward(player, reward)
-        successful_rewards.append(sent_reward)
+    player = players.get_updated(player_id)
+    player_rewards = db.meta_rewards.get_many(player_id=player_id, txid=None)
+    logger.info(f'Resending {len(player_rewards)} failed rewards for {player.id}...')
 
-    return successful_rewards
+    sent_rewards = []
+    failed_rewards = []
+    total_amount = 0
+    for reward in player_rewards:
+        sent_reward = rewards.pay_meta_reward(player, reward)
+        if sent_reward.txid is not None:
+            sent_rewards.append(sent_reward)
+        else:
+            failed_rewards.append(sent_reward)
+        total_amount += sent_reward.amount
+
+    return aggregate_reward_infos(sent_rewards, failed_rewards)
+
+
+@app.post('/rewards/resend/all', tags=['Admin'])
+@wrap_exceptions
+async def resend_all_failed_rewards(password: str, max_count: int | None = None) -> dict:
+    check_admin_password(password)
+    pending_rewards = db.meta_rewards.get_many(txid=None)
+    logger.info(f'In total {len(pending_rewards)} failed rewards...')
+    if max_count is not None:
+        pending_rewards = pending_rewards[:max_count]
+
+    successful_rewards = []
+    failed_rewards = []
+    player_by_id = {}
+    for reward in pending_rewards:
+        player = player_by_id.get(reward.player_id)
+        if player is None:
+            player = players.get_updated(reward.player_id)
+            player_by_id[player.id] = player
+
+        sent_reward = rewards.pay_meta_reward(player, reward)
+        if sent_reward.txid is not None:
+            successful_rewards.append(sent_reward)
+        else:
+            failed_rewards.append(sent_reward)
+
+    return aggregate_reward_infos(successful_rewards, failed_rewards)
 
 
 # DB API

@@ -1,8 +1,7 @@
 import json
-import queue
 import uuid
 from datetime import datetime
-from typing import Generic, TypeVar
+from typing import Generic, TypeVar, Any
 
 
 def get_uuid() -> str:
@@ -30,6 +29,30 @@ def format_dict(data: dict) -> str:
     return json.dumps(data, indent=4, default=str)
 
 
+def dict_get_nested_field(data: dict, *field_names: str) -> Any:
+    for field_name in field_names:
+        if field_name not in data:
+            return None
+        data = data[field_name]
+    return data
+
+
+def dict_set_nested_field_and_create(data: dict, value: Any, *field_names: str) -> Any:
+    for field_name in field_names[:-1]:
+        if field_name not in data:
+            data[field_name] = {}
+        data = data[field_name]
+    data[field_names[-1]] = value
+
+
+def dict_set_nested_field(data: dict, value: Any, *field_names: str) -> Any:
+    for field_name in field_names[:-1]:
+        if field_name not in data:
+            return None
+        data = data[field_name]
+    data[field_names[-1]] = value
+
+
 EntityT = TypeVar('EntityT')
 
 
@@ -45,23 +68,3 @@ class EnumPro(Generic[EntityT]):
     @classmethod
     def by_name(cls, name: str) -> EntityT:
         return getattr(cls, name)
-
-
-def annotate_class_fields_str(cls_instance) -> str:
-    q = queue.Queue()
-    q.put(cls_instance)
-    res_str = ''
-    while not q.empty():
-        cur_cls = q.get()
-        res_str += f'\nclass {cur_cls.__name__}:\n'
-        for field, field_type in cur_cls.__annotations__.items():
-            if hasattr(field_type, '__origin__') and issubclass(field_type.__origin__, list):
-                element_type = field_type.__args__[0]
-                res_str += f'  {field}: list[{element_type.__name__}]\n'
-                if hasattr(element_type, '__annotations__'):
-                    q.put(element_type)
-            else:
-                res_str += f'  {field}: {field_type.__name__}\n'
-                if hasattr(field_type, '__annotations__'):
-                    q.put(field_type)
-    return res_str
