@@ -1,3 +1,4 @@
+import json
 from abc import abstractmethod
 from datetime import datetime
 
@@ -39,3 +40,7 @@ class BaseEntity(Generic[EntityT]):
 
     def get_class(self):
         return self._class
+
+    def format_str(self) -> str:
+        return json.dumps(self.to_dict(), indent=4, default=str)
+

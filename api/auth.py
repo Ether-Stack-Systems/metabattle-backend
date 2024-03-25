@@ -10,6 +10,7 @@ from jose import jwt
 
 from api import db
 from api.blockchain import nfdomains, algod_client, indexer_client
+from api.blockchain.util import get_tx_note
 from api.db import Player, AuthVerification
 from api.util import get_uuid
 from env import settings
@@ -34,7 +35,7 @@ def get_or_create_player(algo_address: str) -> Player:
     player = db.players.get_by_primary_key(algo_address, throw_ex=False)
     if player is None:
         player_nfd = nfdomains.get_address_domain(algo_address)
-        player = Player(id=algo_address, name=player_nfd or algo_address)
+        player = Player(id=algo_address, name=player_nfd)
         db.players.create(player)
     return player
 
@@ -45,18 +46,6 @@ def generate_jwt_token(algo_address: str) -> str:
     player.auth_token = jwt.encode(payload.to_dict(), settings.jwt_secret_key, algorithm=ALGORITHM)
     db.players.update(player)
     return player.auth_token
-
-
-def player_from_token(token: str) -> Player:
-    payload = decode_jwt_token(token)
-    player = db.players.get_by_primary_key(payload.player_id)
-    if player.auth_token != token:
-        raise HTTPException(status_code=401, detail=f'Invalid token for player {player.id}')
-    return player
-
-
-def verify_token(token: str) -> None:
-    _ = player_from_token(token)
 
 
 def get_verification(algo_address: str) -> AuthVerification:
@@ -79,13 +68,10 @@ def check_verification(algo_address: str, verification_txid: str) -> AuthVerific
         raise HTTPException(status_code=404, detail=f'No tx with id {verification_txid}')
     if transaction['sender'] != algo_address:
         raise HTTPException(status_code=400, detail=f'Wrong sender for tx {verification_txid}')
-    note_b64 = transaction.get('note')
-    if note_b64 is None:
-        raise HTTPException(status_code=400, detail=f'No note for tx {verification_txid}')
 
-    bytes_repr = bytes(note_b64, encoding='utf-8')
-    decoded_string = base64.b64decode(bytes_repr)
-    note_text = str(decoded_string, encoding='utf-8')
+    note_text = get_tx_note(transaction)
+    if note_text is None:
+        raise HTTPException(status_code=400, detail=f'No note for tx {verification_txid}')
 
     if note_text != active_verification.verification_code:
         logger.error(

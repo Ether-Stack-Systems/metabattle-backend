@@ -1,25 +1,26 @@
+from datetime import timedelta
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     service_name: str
 
-    jwt_secret_key: str
-    admin_password: str
-
-    server_port: int = 5000
-    workers_num: int = 1
-
     mongodb_host: str
     mongodb_port: int
+    migrate: bool = True
 
     algo_mnemonic: str
     algod_address: str
     algod_token: str
     algo_indexer_address: str
 
+    server_port: int = 5000
+    workers_num: int = 1
     cors_allowed_origins: list[str] = ['*']
     log_level: str = 'INFO'
+    jwt_secret_key: str
+    admin_password: str
 
     log_to_airtable: bool = False
     airtable_api_key: str
@@ -29,6 +30,10 @@ class Settings(BaseSettings):
     # TODO: different game settings class
     pve_meta_reward_amount: float = 1
     pve_max_score: int = 2
+    pve_bets_max_score: int = 3
+
+    pve_limit_period: timedelta = timedelta(days=1)
+    pve_battles_limit: int = 50
 
     model_config = SettingsConfigDict(env_file='.env', env_file_encoding='utf-8')
 

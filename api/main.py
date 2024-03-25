@@ -8,17 +8,21 @@ from pydantic import BaseModel
 from fastapi import FastAPI, HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
-from api import auth, db, rewards
-from api.game.model import Move, Battle, BattleRound, RoundResult
-from api.game.pve import create_pve, process_pve_round, PC_ID
+from api import auth, db, players, rewards
+from api.blockchain import treasury_address
+from api.blockchain.meta_token import META_ASA_ID
+from api.blockchain.model import MetaReward
+from api.game.model import Move, PveBattleInfo
+from api.game.pve import create_pve_battle, process_pve_round
 from api.metapunks import MetapunkInfo, get_wallet_metapunks
-from api.model import Player
-from api.rewards import save_bet
+from api.migration import migrate
+from api.model import PlayerInfo
+from api.util import entity_id_to_metabattle_id
 from env import settings
 
 app = FastAPI(
     title='MetaBattle API',
-    version='0.4.6',
+    version='0.6.4',
     debug=True
 )
 app.add_middleware(
@@ -65,7 +69,6 @@ class AuthVerificationCode(BaseModel):
 @app.post('/auth/verify', tags=['Auth'])
 @wrap_exceptions
 async def request_auth_verification(algo_address: str) -> AuthVerificationCode:
-    # TODO: implement FastAPI middleware for logging
     logger.debug(f'Verifying {algo_address}...')
 
     verification = auth.get_verification(algo_address)
@@ -97,149 +100,138 @@ async def obtain_auth_token(
 
 # PVE API
 
-class PveStart(BaseModel):
-    battle_id: str
-    max_score: int
-
-
-class MetaBetInfo(BaseModel):
-    amount: float
-    transfer_txid: str
-
-
-class PveParams(BaseModel):
-    meta_bet: MetaBetInfo | None = None
-
-
 @app.post('/pve/start', tags=['PVE'])
 @wrap_exceptions
 async def start_new_pve_battle(
-        auth_token: str,
-        params: PveParams | None = None
-) -> PveStart:
-    # TODO: move to def args with FastAPI Depends feature
-    player = auth.player_from_token(auth_token)
-    # TODO: predicate "1 battle per user"
-    # if player.current_battle_id is not None:
-    #     raise HTTPException(status_code=400, detail='Already in battle!')
-    logger.debug(f'New PVE battle for {player.id}, params = {params}.')
+        auth_token: str
+) -> PveBattleInfo:
+    player = players.get_updated_from_token(auth_token)
+    if player.pve_delay_seconds is not None:
+        raise HTTPException(status_code=420, detail=f'PVE is not available for {player.pve_delay_seconds} seconds!')
+    logger.debug(f'New PVE battle for {player.id}!')
 
-    meta_bet = None if params is None else params.meta_bet
-    if meta_bet is not None:
-        save_bet(player, meta_bet.amount, meta_bet.transfer_txid)
+    pve_battle = create_pve_battle(player=player, max_score=settings.pve_max_score)
+    logger.debug(f'New PVE battle created: {pve_battle.to_dict()}')
 
-    battle = create_pve(
-        player_id=player.id,
-        meta_bet=None if meta_bet is None else meta_bet.amount,
-        max_score=settings.pve_max_score
-    )
-
-    # TODO: handle the case when it wasn't updated (so we don't have current_battle_id and may think there is no battle)
-    player.current_battle_id = battle.id
-    db.players.update(player)
-
-    # TODO: update DB bet with battle_id
-
-    logger.debug(f'New PVE battle created: {battle.id}')
-
-    return PveStart(battle_id=battle.id, max_score=battle.max_score)
-
-
-class PveRound(BaseModel):
-    move: Move
-    pc_move: Move
-    score: int
-    pc_score: int
-    result: RoundResult
-
-    @classmethod
-    def from_battle_round(cls, battle_round: BattleRound) -> 'PveRound':
-        if battle_round.winner_id is None:
-            result = RoundResult.DRAW
-        else:
-            result = RoundResult.LOSE if battle_round.winner_id == PC_ID else RoundResult.WIN
-        return cls(
-            move=battle_round.p1_move,
-            pc_move=battle_round.p2_move,
-            score=battle_round.p1_score,
-            pc_score=battle_round.p2_score,
-            result=result
-        )
-
-
-class PveEnd(BaseModel):
-    result: RoundResult
-    meta_earned: float | None = None
-
-
-class PveBattle(BaseModel):
-    rounds: list[PveRound]
-    end: PveEnd | None = None
-
-
-def record_player_pve(battle: Battle, player: Player) -> Player:
-    player.pve_count += 1
-    player.current_battle_id = None
-    if battle.winner_id == player.id:
-        player.pve_won += 1
-    db.players.update(player)
-    return player
-
-
-def process_pve_battle(battle: Battle, player: Player) -> PveBattle:
-    end = None
-    if battle.is_ended():
-        _ = record_player_pve(battle, player)
-        meta_earned = None
-        if battle.winner_id == player.id:
-            meta_earned = rewards.pay_meta(player, battle).amount
-        end = PveEnd(
-            result=RoundResult.WIN if battle.winner_id == player.id else RoundResult.LOSE,
-            meta_earned=meta_earned
-        )
-    return PveBattle(
-        rounds=[PveRound.from_battle_round(r) for r in battle.rounds],
-        end=end
-    )
+    return pve_battle.to_info()
 
 
 @app.post('/pve/round', tags=['PVE'])
 @wrap_exceptions
 async def process_pve_battle_round(
         auth_token: str,
-        battle_id: str,
+        battle_id: str,  # TODO: remove after migration
         move: Move
-) -> PveBattle:
-    # TODO: move to def args with FastAPI Depend feature
-    player = auth.player_from_token(auth_token)
-    # TODO: predicate "1 battle per user"
-    # if player.current_battle_id != battle_id:
-    #     raise HTTPException(status_code=400, detail=f'{player.name} current battle is None, not {battle_id}!')
-    logger.debug(f'PVE round for user {player.id}, battle {battle_id}, player_move = {move}.')
+) -> PveBattleInfo:
+    player = players.get_updated_from_token(auth_token)
+    if player.current_pve_battle is None:
+        raise HTTPException(status_code=420, detail=f'No active PVE battle for {player.id}!')
+    logger.debug(f'PVE round for user {player.id}, battle {player.current_pve_battle.id}, player_move = {move}.')
 
-    battle = process_pve_round(battle_id, move)
-    return process_pve_battle(battle, player)
+    pve_battle = process_pve_round(player, move)
+    return pve_battle.to_info()
+
+
+class TxData(BaseModel):
+    amount_micros: int
+    asa_id: int
+    receiver_address: str
+    note: str
+
+
+class PveBetResponse(BaseModel):
+    battle_id: str
+    pay_tx: TxData
+
+
+@app.post('/pve/bet/meta', tags=['PVE'])
+@wrap_exceptions
+async def place_pve_bet_and_create_battle(
+        auth_token: str,
+        amount: float
+) -> PveBetResponse:
+    player = players.get_updated_from_token(auth_token)
+    # TODO: check no battle currently
+
+    logger.debug(f'New PVE bet from {player.id}, amount = {amount}.')
+
+    meta_bet = rewards.create_bet(player, amount)
+    pve_battle = create_pve_battle(player=player, max_score=settings.pve_bets_max_score, meta_bet=meta_bet)
+    return PveBetResponse(
+        battle_id=pve_battle.id,
+        pay_tx=TxData(
+            amount_micros=meta_bet.amount_micros,
+            asa_id=META_ASA_ID,
+            receiver_address=treasury_address,
+            note=f'{entity_id_to_metabattle_id("bet", meta_bet.id)}'
+        )
+    )
+
+
+@app.post('/pve/bet/verify', tags=['PVE'])
+@wrap_exceptions
+async def verify_pve_bet_and_start_battle(
+        auth_token: str,
+        battle_id: str,
+        amount: float,
+        pay_txid: str
+) -> PveBattleInfo:
+    player = players.get_updated_from_token(auth_token)
+    pve_battle = db.pve_battles.get_by_primary_key(battle_id)
+    if pve_battle.has_started():
+        raise HTTPException(status_code=420, detail=f'Battle {battle_id} has already started!')
+
+    logger.debug(f'Verifying PVE bet for {player.id}, battle_id = {battle_id}, amount = {amount}.')
+
+    meta_bet = rewards.verify_bet(player, amount, pay_txid)
+    pve_battle.meta_bet = meta_bet.to_info()
+    db.pve_battles.update(pve_battle)
+
+    return pve_battle.to_info()
+
+
+class PlayerStats(BaseModel):
+    id: str
+    name: str | None = None
+    pve_count: int
+    pve_won: int
+
+
+@app.get('/pve/leaderboard', tags=['PVE'])
+@wrap_exceptions
+async def get_pve_leaderboard(max_count: int | None = None) -> list[PlayerStats]:
+    all_players = db.players.get_all()
+    player_infos = []
+    for player in all_players:
+        player_infos.append(PlayerStats(
+            id=player.id,
+            name=player.name,
+            pve_count=player.pve_count,
+            pve_won=player.pve_won
+        ))
+    player_infos = sorted(player_infos, key=lambda p: p.pve_count, reverse=True)
+    if max_count is not None:
+        player_infos = player_infos[:max_count]
+    return player_infos
 
 
 # PLAYER API
 
 @app.get('/player/', tags=['Player'])
 @wrap_exceptions
-async def get_player_by_auth_token(auth_token: str) -> Player:
-    player = auth.player_from_token(auth_token)
-    return player
+async def get_player_by_auth_token(auth_token: str) -> PlayerInfo:
+    player = players.get_updated_from_token(auth_token)
+    return player.to_info()
 
 
-@app.get('/player/battle', tags=['Player'])
+@app.get('/player/current-pve', tags=['Deprecated'])
 @wrap_exceptions
-async def get_player_current_battle(auth_token: str) -> Battle | None:
-    player = auth.player_from_token(auth_token)
-    if player.current_battle_id is None:
-        return None
-    return db.battles.get_by_primary_key(player.current_battle_id)
+async def get_player_current_battle(auth_token: str) -> PveBattleInfo | None:
+    player = players.get_updated_from_token(auth_token)
+    return player.current_pve_battle
 
 
-@app.get('/player/metapunks', tags=['Player'])
+@app.get('/player/metapunks', tags=['Deprecated'])
 @wrap_exceptions
 async def get_player_metapunks(player_id: str) -> list[MetapunkInfo]:
     return get_wallet_metapunks(player_id)
@@ -252,26 +244,72 @@ def check_admin_password(password: str) -> None:
         raise HTTPException(status_code=401, detail='Wrong admin password!')
 
 
-@app.get('/battle/', tags=['Admin'])
+# TODO: check
+@app.post('/rewards/resend', tags=['Admin'])
 @wrap_exceptions
-async def get_battle_by_id(password: str, battle_id: str) -> Battle | None:
+async def resend_player_failed_rewards(password: str, player_id: str) -> list[MetaReward]:
     check_admin_password(password)
-    return db.battles.get_by_primary_key(battle_id)
+    player = db.players.get_by_primary_key(player_id)
+    player_rewards = db.meta_rewards.get_many(player_id=player_id, sent=False)
+    successful_rewards = []
+    for reward in player_rewards:
+        sent_reward = rewards.pay_reward(player, reward)
+        successful_rewards.append(sent_reward)
+
+    return successful_rewards
 
 
-@app.get('/players', tags=['Admin'])
+# DB API
+
+class DbGetParams(BaseModel):
+    collection_name: str
+    query: dict = {}
+    show_last_cnt: int | None = None
+    reverse: bool = False
+
+
+@app.post('/db/get_many', tags=['DB'])
 @wrap_exceptions
-async def get_all_players(password: str) -> list[Player]:
+async def get_any_entities_by_dict_query(
+        password: str,
+        params: DbGetParams
+) -> list[dict]:
     check_admin_password(password)
-    return db.players.get_all()
+    collection = db.get_collection(params.collection_name)
+    if collection is None:
+        raise HTTPException(status_code=404, detail=f'No such collection: {params.collection_name}!')
+    entities = collection.get_many(**params.query)
+    entity_dicts = [e.to_dict() for e in entities]
+    if params.reverse:
+        entity_dicts = reversed(entity_dicts)
+    if params.show_last_cnt is not None and len(entity_dicts) > params.show_last_cnt:
+        entity_dicts = entity_dicts[-params.show_last_cnt:]
+    return entity_dicts
 
 
-@app.get('/battles', tags=['Admin'])
+class DbCountParams(BaseModel):
+    collection_name: str
+    query: dict = {}
+
+
+@app.post('/db/count', tags=['DB'])
 @wrap_exceptions
-async def get_all_battles(password: str) -> list[Battle]:
+async def get_entity_count(
+        password: str,
+        params: DbCountParams
+) -> dict:
     check_admin_password(password)
-    return db.battles.get_all()
+    collection = db.get_collection(params.collection_name)
+    if collection is None:
+        raise HTTPException(status_code=404, detail=f'No such collection: {params.collection_name}!')
+
+    return {
+        'count': collection.count(**params.query)
+    }
 
 
 if __name__ == '__main__':
+    if settings.migrate:
+        migrate()
+
     uvicorn.run('api.main:app', host='0.0.0.0', port=settings.server_port, workers=settings.workers_num)
