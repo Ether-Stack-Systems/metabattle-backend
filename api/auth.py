@@ -1,16 +1,14 @@
-import base64
 import logging
 import time
 from dataclasses import dataclass
 
-import algosdk
 from dataclasses_json import dataclass_json
 from fastapi import HTTPException
 from jose import jwt
 
 from api import db
-from api.blockchain import nfdomains, algod_client, indexer_client
-from api.blockchain.util import get_tx_note
+from api.blockchain import nfdomains
+from api.blockchain.base import get_payment_info_with_wait
 from api.db import Player, AuthVerification
 from api.util import get_uuid
 from env import settings
@@ -61,22 +59,14 @@ def check_verification(algo_address: str, verification_txid: str) -> AuthVerific
     if active_verification is None:
         raise HTTPException(status_code=404, detail=f'No active challenge for {algo_address}')
 
-    algosdk.transaction.wait_for_confirmation(algod_client, verification_txid, 4)
-    data = indexer_client.transaction(txid=verification_txid)
-    transaction = data.get('transaction')
-    if transaction is None:
-        raise HTTPException(status_code=404, detail=f'No tx with id {verification_txid}')
-    if transaction['sender'] != algo_address:
+    tx_info = get_payment_info_with_wait(verification_txid)
+
+    if tx_info.sender != algo_address:
         raise HTTPException(status_code=400, detail=f'Wrong sender for tx {verification_txid}')
-
-    note_text = get_tx_note(transaction)
-    if note_text is None:
+    if tx_info.note is None:
         raise HTTPException(status_code=400, detail=f'No note for tx {verification_txid}')
-
-    if note_text != active_verification.verification_code:
-        logger.error(
-            f'Wrong challenge code for tx {verification_txid}: {note_text} != {active_verification.verification_code}'
-        )
+    if tx_info.note != active_verification.verification_code:
+        logger.error(f'Wrong challenge code for tx {verification_txid}: {tx_info.note} != {active_verification.verification_code}')
         raise HTTPException(status_code=400, detail=f'Wrong challenge code for tx {verification_txid}')
 
     active_verification.sign_txid = verification_txid

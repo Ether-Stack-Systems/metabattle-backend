@@ -4,16 +4,14 @@ from dataclasses import dataclass
 from algosdk import transaction
 from dataclasses_json import dataclass_json
 
-from api.blockchain import algod_client, treasury_address, treasury_private_key
-from api.blockchain.util import decode_b64
+from api.blockchain import algod_client, TREASURY_ADDRESS, TREASURY_PRIVATE_KEY
+from api.blockchain.base import TxInfo, get_transfer_info_with_wait
 from api.classes import MetaError
 from api.classes.meta_exception import ErrorCode
 
 META_DECIMALS = 6
 META_MULTIPLIER = 10 ** META_DECIMALS
 META_ASA_ID = 712012773
-
-TX_TIMEOUT_ROUNDS = 4
 
 
 logger = logging.getLogger(__name__)
@@ -33,14 +31,14 @@ def send(address: str, amount: float, note: str | None = None) -> str | None:
 
     params = algod_client.suggested_params()
     unsigned_txn = transaction.AssetTransferTxn(
-        sender=treasury_address,
+        sender=TREASURY_ADDRESS,
         sp=params,
         receiver=address,
         amt=amount_micros,
         index=META_ASA_ID,
         note=note
     )
-    signed_txn = unsigned_txn.sign(treasury_private_key)
+    signed_txn = unsigned_txn.sign(TREASURY_PRIVATE_KEY)
     txid = algod_client.send_transaction(signed_txn)
 
     return txid
@@ -63,33 +61,18 @@ class TransferInfo:
     note: str | None
 
 
-def verify_transfer(sender: str, receiver: str, txid: str, amount: float) -> TransferInfo:
-    try:
-        tx_response = transaction.wait_for_confirmation(algod_client, txid, TX_TIMEOUT_ROUNDS)
-        tx_info = tx_response['txn']['txn']
-    except Exception as e:
-        raise MetaError(ErrorCode.TX_NOT_FOUND, f'Failed to get tx {txid}: {e}')
-
-    tx_sender = tx_info['snd']
-    tx_amount = tx_info['aamt']
-    tx_receiver = tx_info['arcv']
-    tx_asa_id = tx_info['xaid']
-    tx_note = decode_b64(tx_info['note'])
+def verify_transfer(sender: str, receiver: str, txid: str, amount: float) -> TxInfo:
+    tx_info = get_transfer_info_with_wait(txid)
 
     # TODO: use exact comparison
     amount_micros = amount_to_micros(amount)
 
-    if tx_sender == sender and tx_receiver == receiver and tx_amount == amount_micros and tx_asa_id == META_ASA_ID:
-        return TransferInfo(
-            txid=txid,
-            asa_id=tx_asa_id,
-            amount_micros=tx_amount,
-            note=tx_note
-        )
+    if tx_info.sender == sender and tx_info.receiver == receiver and tx_info.amount == amount_micros and tx_info.asa_id == META_ASA_ID:
+        return tx_info
 
     raise MetaError(
         ErrorCode.INVALID_TX,
-        f'Invalid transfer: [{tx_sender} -> {tx_receiver}: {tx_amount} of asa_id={tx_asa_id} (txid: {txid})] != '
+        f'Invalid transfer: [{tx_info.sender} -> {tx_info.receiver}: {tx_info.amount} of asa_id={tx_info.asa_id} (txid: {txid})] != '
         f'[{sender} -> {receiver}: {amount_micros} of asa_id={META_ASA_ID}]'
     )
 

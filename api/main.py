@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
 from api import auth, db, players, rewards
-from api.blockchain import treasury_address
+from api.blockchain import TREASURY_ADDRESS
 from api.blockchain.meta_token import META_ASA_ID
 from api.blockchain.model import MetaReward
 from api.classes import MetaError
@@ -183,7 +183,7 @@ async def place_pve_bet_and_create_battle(
             battle_id=pve_battle.id,
             pay_tx=TxData(
                 amount_micros=meta_bet.amount_micros, asa_id=META_ASA_ID,
-                receiver_address=treasury_address,
+                receiver_address=TREASURY_ADDRESS,
                 note=f'{entity_id_to_metabattle_id("bet", meta_bet.id)}'
             )
         )

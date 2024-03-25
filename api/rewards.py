@@ -1,7 +1,7 @@
 import logging
 
 from api import db
-from api.blockchain import treasury_address, meta_token
+from api.blockchain import TREASURY_ADDRESS, meta_token
 from api.blockchain.meta_token import amount_to_micros
 from api.blockchain.model import MetaReward, MetaBet
 from api.model import Player
@@ -54,13 +54,13 @@ def create_bet(player: Player, amount: float, battle_id: str | None = None) -> M
 def verify_bet(player: Player, amount: float, txid: str) -> MetaBet:
     logger.debug(f'Verifying bet for {player.id} with {amount} META')
     # TODO: check txid is not recorded yet
-    transfer = meta_token.verify_transfer(
+    tx_info = meta_token.verify_transfer(
         sender=player.id,
-        receiver=treasury_address,
+        receiver=TREASURY_ADDRESS,
         txid=txid,
         amount=amount
     )
-    meta_bet_id = entity_id_from_metabattle_id(transfer.note)
+    meta_bet_id = entity_id_from_metabattle_id(tx_info.note)
     meta_bet = db.meta_bets.get_by_primary_key(meta_bet_id)
     meta_bet.pay_txid = txid
     db.meta_bets.update(meta_bet)

@@ -11,14 +11,14 @@ algod_client = algod.AlgodClient("", algod_address)
 LOCAL_API_URL = "http://localhost:5228"
 SERVER_API_URL = "https://api.metabattle.app"
 
-base_url = SERVER_API_URL
+base_url = LOCAL_API_URL
 
 # TEST acc
 player_mnemonic = "come neither teach balance situate dragon between absent mule leader west mask blanket option deny south health update now upon biology luxury loud absorb seminar"
 
 player_private_key = mnemonic.to_private_key(player_mnemonic)
 player_address = account.address_from_private_key(player_private_key)
-print(f"Player address: {player_address}")
+print(f"Player address: {player_address}\n")
 
 # Get verification code
 response = requests.post(f"{base_url}/auth/verify", params={"algo_address": player_address})
@@ -33,25 +33,18 @@ signed_txn = unsigned_txn.sign(player_private_key)
 verification_txid = algod_client.send_transaction(signed_txn)
 print(f"Verification transaction sent with txid: {verification_txid}")
 
-# Wait for transaction confirmation
-try:
-    transaction.wait_for_confirmation(algod_client, verification_txid, 4)
-except Exception as e:
-    print(e)
-    exit(1)
-
 # Get authentication token
 response = requests.post(f"{base_url}/auth/token", params={
     "algo_address": player_address,
     "verification_txid": verification_txid
 })
 auth_token = response.json()["access_token"]
-print(f"Authentication token: {auth_token}")
+print(f"\nAuth token: {auth_token}")
 
 BATTLES_TO_PLAY = 1000
 battles_played = 0
 start_time = datetime.now()
-print(f"Starting {BATTLES_TO_PLAY} PVE battles, time = {start_time}", "\n")
+print(f"\nStarting {BATTLES_TO_PLAY} PVE battles, time = {start_time}", "\n")
 
 try:
     for i in range(BATTLES_TO_PLAY):
@@ -60,13 +53,12 @@ try:
         response = requests.post(f"{base_url}/pve/start", params={"auth_token": auth_token})
 
         if response.status_code == 420:
-            print(f"Error starting PVE #{i}: {response.json()}, {response}, {response.text}")
+            print(f"Error starting PVE #{i}:\n{response.json()}, {response}, {response.text}")
             break
 
         battle_info = response.json()
-        print(f"PVE battle #{i + 1} started: {battle_info}")
+        print(f"PVE battle #{i + 1}:\n{battle_info}\n")
         battle_id = battle_info["id"]
-        print(f"PVE battle #{i + 1} started with ID: {battle_id}")
 
         while True:
             move = "rock"  # Example move
@@ -86,7 +78,7 @@ try:
                 result = battle_state["end"]["result"]
                 meta_earned = battle_state["end"]["meta_earned"]
                 battles_played += 1
-                print(f"Battle ended. Result: {result}, META earned: {meta_earned}", "\n\n")
+                print(f"\nBattle ended. Result: {result}, META earned: {meta_earned}", "\n\n")
                 break
 except Exception as e:
     print(f'Error: {e}')

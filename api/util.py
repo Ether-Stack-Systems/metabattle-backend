@@ -1,3 +1,4 @@
+import json
 import queue
 import uuid
 from datetime import datetime
@@ -23,6 +24,10 @@ def entity_id_from_metabattle_id(metabattle_id: str) -> str:
 
 def format_datetime(dt: datetime) -> str:
     return dt.strftime('%Y-%m-%d %H:%M:%S')
+
+
+def format_dict(data: dict) -> str:
+    return json.dumps(data, indent=4, default=str)
 
 
 EntityT = TypeVar('EntityT')
