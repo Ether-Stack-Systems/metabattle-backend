@@ -1,5 +1,6 @@
 import logging
 import traceback
+from datetime import datetime
 from functools import wraps
 from typing import TypeVar
 
@@ -25,7 +26,7 @@ from env import settings
 
 app = FastAPI(
     title='MetaBattle API',
-    version='0.6.4',
+    version='0.7.0',
     debug=True
 )
 app.add_middleware(
@@ -46,6 +47,8 @@ logging.basicConfig(
 
 logging.getLogger('connectionpool').setLevel(logging.INFO)
 logger = logging.getLogger(__name__)
+
+start_time = datetime.now()
 
 
 def wrap_exceptions(func):
@@ -296,7 +299,7 @@ def aggregate_reward_infos(sent_rewards: list[MetaReward], failed_rewards: list[
     return stats
 
 
-@app.post('/rewards/resend', tags=['Admin'])
+@app.post('/rewards/resend', tags=['Rewards'])
 @wrap_exceptions
 async def resend_player_failed_rewards(password: str, player_id: str | None = None) -> dict:
     check_admin_password(password)
@@ -318,7 +321,7 @@ async def resend_player_failed_rewards(password: str, player_id: str | None = No
     return aggregate_reward_infos(sent_rewards, failed_rewards)
 
 
-@app.post('/rewards/resend/all', tags=['Admin'])
+@app.post('/rewards/resend/all', tags=['Rewards'])
 @wrap_exceptions
 async def resend_all_failed_rewards(password: str, max_count: int | None = None) -> dict:
     check_admin_password(password)
@@ -393,6 +396,24 @@ async def get_entity_count(
         'count': collection.count(**params.query)
     }
 
+
+# ADMIN API
+
+@app.get('/status')
+@wrap_exceptions
+async def get_server_status(password: str) -> dict:
+    check_admin_password(password)
+    current_time = datetime.now()
+    uptime = current_time - start_time
+    return {
+        'start_time': start_time,
+        'current_time': current_time,
+        'uptime': str(uptime),
+        'api_version': app.version
+    }
+
+
+# MAIN
 
 if __name__ == '__main__':
     if settings.migrate:
