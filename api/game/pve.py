@@ -77,8 +77,7 @@ def record_player_pve(pve_battle: PveBattle, player: Player) -> Player:
     return player
 
 
-def process_pve_round(player: Player, move: Move) -> PveBattle:
-    pve_battle = db.pve_battles.get_by_primary_key(player.current_pve_battle.id)
+def process_pve_round(pve_battle: PveBattle, player: Player, move: Move) -> PveBattle:
     pc_move = random.choice(ALL_MOVES)
 
     round_result = get_round_result(move, pc_move)

@@ -4,13 +4,15 @@ from dataclasses import dataclass
 from algosdk import transaction
 from dataclasses_json import dataclass_json
 
-from api.blockchain import algod_client, treasury_address, treasury_private_key, indexer_client
-from api.blockchain.util import get_tx_note
+from api.blockchain import algod_client, treasury_address, treasury_private_key
+from api.blockchain.util import decode_b64
 from api.classes import MetaException
 
 META_DECIMALS = 6
 META_MULTIPLIER = 10 ** META_DECIMALS
 META_ASA_ID = 712012773
+
+TX_TIMEOUT_ROUNDS = 4
 
 
 logger = logging.getLogger(__name__)
@@ -44,7 +46,7 @@ def send(address: str, amount: float, note: str | None = None) -> str | None:
 
     # TODO: wait?
     # try:
-    #     transaction.wait_for_confirmation(algod_client, txid, 3)
+    #     transaction.wait_for_confirmation(algod_client, txid, TX_TIMEOUT_ROUNDS)
     #     return txid
     # except Exception as e:
     #     logger.error(e, exc_info=True)
@@ -62,23 +64,16 @@ class TransferInfo:
 
 def verify_transfer(sender: str, receiver: str, txid: str, amount: float) -> TransferInfo:
     try:
-        data = indexer_client.transaction(txid=txid)
+        tx_response = transaction.wait_for_confirmation(algod_client, txid, TX_TIMEOUT_ROUNDS)
+        tx_info = tx_response['txn']['txn']
     except Exception as e:
-        raise MetaException(f'Failed to get tx {txid} from indexer: {e}')
+        raise MetaException(f'Failed to get tx {txid}: {e}')
 
-    tx = data.get('transaction')
-    if tx is None:
-        raise MetaException(f'No tx with id {txid}!')
-
-    tx_info = tx.get('asset-transfer-transaction')
-    if tx_info is None:
-        raise MetaException(f'Tx {txid} is not an asset transfer!')
-
-    tx_sender = tx['sender']
-    tx_amount = tx_info['amount']
-    tx_receiver = tx_info['receiver']
-    tx_asa_id = tx_info['asset-id']
-    tx_note = get_tx_note(tx)
+    tx_sender = tx_info['snd']
+    tx_amount = tx_info['aamt']
+    tx_receiver = tx_info['arcv']
+    tx_asa_id = tx_info['xaid']
+    tx_note = decode_b64(tx_info['note'])
 
     # TODO: use exact comparison
     amount_micros = amount_to_micros(amount)

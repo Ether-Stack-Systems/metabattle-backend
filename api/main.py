@@ -142,9 +142,13 @@ async def process_pve_battle_round(
     player = players.get_updated_from_token(auth_token)
     if player.current_pve_battle is None:
         raise HTTPException(status_code=420, detail=f'No active PVE battle for {player.id}!')
+    pve_battle = db.pve_battles.get_by_primary_key(player.current_pve_battle.id)
+    if pve_battle.meta_bet is not None and pve_battle.meta_bet.pay_txid is None:
+        raise HTTPException(status_code=420, detail=f'PVE bet is not verified yet!')
+
     logger.debug(f'PVE round for user {player.id}, battle {player.current_pve_battle.id}, player_move = {move}.')
 
-    pve_battle = process_pve_round(player, move)
+    pve_battle = process_pve_round(pve_battle, player, move)
     return pve_battle.to_info()
 
 

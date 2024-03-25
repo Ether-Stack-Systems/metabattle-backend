@@ -27,7 +27,7 @@ def send_payment(receiver_address, amount, note):
     )
     signed_txn = unsigned_txn.sign(player_private_key)
     txid = algod_client.send_transaction(signed_txn)
-    print(f"Payment sent with txid: {txid}")
+    print(f"Payment sent with txid = {txid}")
     return txid
 
 
@@ -65,25 +65,21 @@ def test_api_flow():
     print(f"Authentication token: {auth_token}", "\n")
 
     for i in range(BATTLES_TO_PLAY):
-        print(f"#{i + 1} BATTLE")
+        print(f"\n#{i + 1} BATTLE")
         amount = i + 1
         response = requests.post(f"{base_url}/pve/bet/create?auth_token={auth_token}&amount={amount}")
-        print(response.json())
         result = response.json()["result"]
+        print(result)
         pay_tx_info = result["pay_tx"]
         battle_id = result["battle_id"]
-        print(f"META bet placed. Payment transaction note {pay_tx_info['note']}")
+        print(f"\nMETA bet pay tx:\n{pay_tx_info}\n")
 
         pay_txid = send_payment(pay_tx_info["receiver_address"], pay_tx_info["amount_micros"], pay_tx_info["note"])
 
-        try:
-            transaction.wait_for_confirmation(algod_client, pay_txid, 4)
-        except Exception as e:
-            print(e)
-            exit(1)
+        # TODO: case where no verify was called but still battle start called
 
         _ = requests.post(f"{base_url}/pve/bet/verify?auth_token={auth_token}&battle_id={battle_id}&amount={amount}&pay_txid={pay_txid}")
-        print("META bet verified. Battle started.", "\n")
+        print("\nMETA bet verified. Battle started.", "\n")
 
         while True:
             move = "rock"
