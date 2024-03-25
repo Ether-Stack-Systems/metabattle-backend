@@ -6,7 +6,8 @@ from dataclasses_json import dataclass_json
 
 from api.blockchain import algod_client, treasury_address, treasury_private_key
 from api.blockchain.util import decode_b64
-from api.classes import MetaException
+from api.classes import MetaError
+from api.classes.meta_exception import ErrorCode
 
 META_DECIMALS = 6
 META_MULTIPLIER = 10 ** META_DECIMALS
@@ -67,7 +68,7 @@ def verify_transfer(sender: str, receiver: str, txid: str, amount: float) -> Tra
         tx_response = transaction.wait_for_confirmation(algod_client, txid, TX_TIMEOUT_ROUNDS)
         tx_info = tx_response['txn']['txn']
     except Exception as e:
-        raise MetaException(f'Failed to get tx {txid}: {e}')
+        raise MetaError(ErrorCode.TX_NOT_FOUND, f'Failed to get tx {txid}: {e}')
 
     tx_sender = tx_info['snd']
     tx_amount = tx_info['aamt']
@@ -86,7 +87,8 @@ def verify_transfer(sender: str, receiver: str, txid: str, amount: float) -> Tra
             note=tx_note
         )
 
-    raise MetaException(
+    raise MetaError(
+        ErrorCode.INVALID_TX,
         f'Invalid transfer: [{tx_sender} -> {tx_receiver}: {tx_amount} of asa_id={tx_asa_id} (txid: {txid})] != '
         f'[{sender} -> {receiver}: {amount_micros} of asa_id={META_ASA_ID}]'
     )

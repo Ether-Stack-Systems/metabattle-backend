@@ -13,7 +13,7 @@ from api import auth, db, players, rewards
 from api.blockchain import treasury_address
 from api.blockchain.meta_token import META_ASA_ID
 from api.blockchain.model import MetaReward
-from api.classes import MetaException
+from api.classes import MetaError
 from api.classes.meta_exception import MetaExceptions
 from api.game.model import Move, PveBattleInfo
 from api.game.pve import create_pve_battle, process_pve_round
@@ -68,10 +68,10 @@ ResultT = TypeVar('ResultT')
 
 class MetaResponse[ResultT](BaseModel):
     result: ResultT | None = None
-    error: str | None = None
+    error: MetaError | None = None
 
 
-def response[T](result: T | None = None, error: str | None = None) -> MetaResponse[T]:
+def response[T](result: T | None = None, error: MetaError | None = None) -> MetaResponse[T]:
     return MetaResponse[T](result=result, error=error)
 
 
@@ -188,8 +188,8 @@ async def place_pve_bet_and_create_battle(
             )
         )
         return response(result=bet_info)
-    except MetaException as e:
-        return response(error=e.msg)
+    except MetaError as e:
+        return response(error=e)
     except Exception:
         raise
 
@@ -215,8 +215,8 @@ async def verify_pve_bet_and_start_battle(
         db.pve_battles.update(pve_battle)
 
         return response(pve_battle.to_info())
-    except MetaException as e:
-        return response(error=e.msg)
+    except MetaError as e:
+        return response(error=e)
     except Exception:
         raise
 
