@@ -8,6 +8,8 @@ class ErrorCode(str, Enum):
     TX_NOT_FOUND = 'TX_NOT_FOUND'
     INVALID_TX = 'INVALID_TX'
 
+    UNKNOWN = 'UNKNOWN'
+
 
 @dataclass
 class MetaError(Exception):

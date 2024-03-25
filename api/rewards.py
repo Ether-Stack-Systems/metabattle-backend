@@ -1,8 +1,8 @@
 import logging
 
 from api import db, players
-from api.blockchain import TREASURY_ADDRESS, meta_token
-from api.blockchain.meta_token import amount_to_micros
+from api.blockchain import TREASURY_ADDRESS
+from api.blockchain.meta import amount_to_micros
 from api.blockchain.model import MetaReward, MetaBet
 from api.model import Player
 from api.util import entity_id_from_metabattle_id

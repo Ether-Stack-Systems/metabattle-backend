@@ -2,7 +2,7 @@ import logging
 import random
 
 from api import db, rewards
-from api.blockchain.meta_token import amount_to_micros
+from api.blockchain.meta import amount_to_micros
 from api.blockchain.model import MetaBet, MetaBetInfo
 from api.game.model import Battle, PveBattle, BattleEnd, PveRound, BattleResult, PveEnd, \
     get_round_result, BattleRound, RoundResult, ALL_MOVES, Move, get_round_score

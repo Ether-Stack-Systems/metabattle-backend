@@ -13,7 +13,7 @@ from starlette.middleware.cors import CORSMiddleware
 from api import auth, db, players, rewards
 from api.background import start_bg_tasks
 from api.blockchain import TREASURY_ADDRESS
-from api.blockchain.meta_token import META_ASA_ID
+from api.blockchain.meta import META_ASA_ID
 from api.classes import MetaError
 from api.classes.meta_exception import MetaExceptions
 from api.game.model import Move, PveBattleInfo
@@ -24,6 +24,8 @@ from api.model import PlayerInfo
 from api.util import entity_id_to_metabattle_id
 from env import settings
 
+
+# TODO: create app in separate file
 app = FastAPI(
     title='MetaBattle API',
     version='0.7.0',
@@ -51,6 +53,20 @@ logger = logging.getLogger(__name__)
 start_time = datetime.now()
 
 
+# Helpers
+
+ResultT = TypeVar('ResultT')
+
+
+class MetaResponse[ResultT](BaseModel):
+    result: ResultT | None = None
+    error: MetaError | None = None
+
+
+def response[T](result: T | None = None, error: MetaError | None = None) -> MetaResponse[T]:
+    return MetaResponse[T](result=result, error=error)
+
+
 def wrap_exceptions(func):
     @wraps(func)
     async def wrapper(*args, **kwargs):
@@ -66,16 +82,27 @@ def wrap_exceptions(func):
     return wrapper
 
 
-ResultT = TypeVar('ResultT')
-
-
-class MetaResponse[ResultT](BaseModel):
-    result: ResultT | None = None
-    error: MetaError | None = None
-
-
-def response[T](result: T | None = None, error: MetaError | None = None) -> MetaResponse[T]:
-    return MetaResponse[T](result=result, error=error)
+# TODO: fix and use
+# def return_meta_response(result_type: Type[T]):
+#     def decorator(handler: Callable[..., T]) -> Callable[..., MetaResponse[T]]:
+#         @wraps(handler)
+#         async def wrapper(*args, **kwargs) -> MetaResponse[T]:
+#             try:
+#                 result: T = await handler(*args, **kwargs)
+#                 return response(result=result)
+#             except MetaError as e:
+#                 logger.error(e.message)
+#                 return response(error=e)
+#             except Exception as e:
+#                 logger.error(e, exc_info=True)
+#                 return response(error=MetaError(
+#                     code=ErrorCode.UNKNOWN,
+#                     message=str(e)
+#                 ))
+#
+#         return wrapper
+#
+#     return decorator
 
 
 # AUTH API

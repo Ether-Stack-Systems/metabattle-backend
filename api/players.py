@@ -1,7 +1,6 @@
 from datetime import datetime
 
 from api import auth, db
-from api.blockchain import meta_token
 from api.metapunks import get_wallet_metapunks
 from api.model import Player
 from env import settings
