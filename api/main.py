@@ -256,6 +256,7 @@ class PlayerStats(BaseModel):
     name: str | None = None
     pve_count: int
     pve_won: int
+    meta_earned: float
 
 
 @app.get('/pve/leaderboard', tags=['PVE'])
@@ -266,9 +267,10 @@ async def get_pve_leaderboard(max_count: int | None = None) -> list[PlayerStats]
     for player in all_players:
         player_infos.append(PlayerStats(
             id=player.id,
-            name=player.name,
+            name=player.show_name,
             pve_count=player.pve_count,
-            pve_won=player.pve_won
+            pve_won=player.pve_won,
+            meta_earned=player.meta_earned
         ))
     player_infos = sorted(player_infos, key=lambda p: p.pve_count, reverse=True)
     if max_count is not None:

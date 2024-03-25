@@ -35,6 +35,9 @@ def pay_meta(player: Player, battle_id: str, amount: float, bet_id: str | None =
             message=f'Reward for battle {battle_id} is already paid!'
         )
 
+    player.meta_earned += amount
+    db.players.update(player)
+
     reward = MetaReward(
         player_id=player.id,
         battle_id=battle_id,

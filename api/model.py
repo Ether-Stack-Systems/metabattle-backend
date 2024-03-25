@@ -51,6 +51,8 @@ class Player(BaseEntity['Player']):
 
     pve_count: int = 0
     pve_won: int = 0
+    meta_earned: float = 0
+
     day_id: int | None = None
     day_battle_count: int | None = None
     pve_delay_seconds: int | None = None
