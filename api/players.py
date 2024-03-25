@@ -10,7 +10,7 @@ from env import settings
 def get_from_token(auth_token: str) -> Player:
     payload = auth.decode_jwt_token(auth_token)
     player = db.players.get_by_primary_key(payload.player_id)
-    # TODO: finish proper auth
+    # TODO: finish proper auth (e.g. add timeout)
     # if player.auth_token != auth_token:
     #     raise HTTPException(status_code=401, detail=f'Invalid token for player {player.id}')
     return player

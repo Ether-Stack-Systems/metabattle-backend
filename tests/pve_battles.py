@@ -49,7 +49,6 @@ print(f"\nStarting {BATTLES_TO_PLAY} PVE battles, time = {start_time}", "\n")
 try:
     for i in range(BATTLES_TO_PLAY):
         # Start a new PVE battle
-        # TODO: remove after API migration
         response = requests.post(f"{base_url}/pve/start", params={"auth_token": auth_token})
 
         if response.status_code == 420:

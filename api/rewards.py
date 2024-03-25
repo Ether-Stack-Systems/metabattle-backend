@@ -3,6 +3,7 @@ import logging
 from api import db, players
 from api.blockchain import TREASURY_ADDRESS, meta
 from api.blockchain.model import MetaReward, MetaBet
+from api.classes import MetaError, ErrorCode
 from api.model import Player
 from api.util import entity_id_from_metabattle_id
 from env import settings
@@ -27,7 +28,13 @@ def pay_meta_reward(player: Player, meta_reward: MetaReward) -> MetaReward:
 
 
 def pay_meta(player: Player, battle_id: str, amount: float, bet_id: str | None = None) -> MetaReward:
-    # TODO: check bet_id is not paid yet
+    already_paid = db.meta_rewards.count(battle_id=battle_id) > 0
+    if already_paid:
+        raise MetaError(
+            code=ErrorCode.REWARD_ALREADY_PAID,
+            message=f'Reward for battle {battle_id} is already paid!'
+        )
+
     reward = MetaReward(
         player_id=player.id,
         battle_id=battle_id,
@@ -53,7 +60,13 @@ def create_bet(player: Player, amount: float, battle_id: str | None = None) -> M
 
 def verify_bet(player: Player, amount: float, txid: str) -> MetaBet:
     logger.debug(f'Verifying bet for {player.id} with {amount} META')
-    # TODO: check txid is not recorded yet
+    recorded_bets_cnt = db.meta_bets.count(pay_txid=txid)
+    if recorded_bets_cnt > 0:
+        raise MetaError(
+            code=ErrorCode.TX_ALREADY_RECORDED,
+            message=f'Transaction {txid} already recorded {recorded_bets_cnt} times'
+        )
+
     tx_info = meta.verify_transfer(
         sender=player.id,
         receiver=TREASURY_ADDRESS,
