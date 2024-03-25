@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from api import auth, db
+from api.blockchain import meta
 from api.metapunks import get_wallet_metapunks
 from api.model import Player
 from env import settings
@@ -27,7 +28,7 @@ def calculate_pve_delay_seconds(player: Player) -> int | None:
 
 def update_player(player: Player) -> Player:
     if not player.meta_opted_in:
-        player.meta_opted_in = meta_token.is_opted_in(player.id)
+        player.meta_opted_in = meta.is_opted_in(player.id)
 
     metapunk_infos = get_wallet_metapunks(player.id)
     player.metapunk_ids = [metapunk_info.asa_id for metapunk_info in metapunk_infos]

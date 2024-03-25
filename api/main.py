@@ -2,12 +2,12 @@ import logging
 import traceback
 from datetime import datetime
 from functools import wraps
-from typing import TypeVar
+from typing import TypeVar, Annotated
 
 import uvicorn
 from pydantic import BaseModel
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 from starlette.middleware.cors import CORSMiddleware
 
 from api import auth, db, players, rewards
@@ -20,7 +20,7 @@ from api.game.model import Move, PveBattleInfo
 from api.game.pve import create_pve_battle, process_pve_round
 from api.metapunks import MetapunkInfo, get_wallet_metapunks
 from api.migration import migrate
-from api.model import PlayerInfo
+from api.model import PlayerInfo, Player
 from api.util import entity_id_to_metabattle_id
 from env import settings
 
@@ -28,7 +28,7 @@ from env import settings
 # TODO: create app in separate file
 app = FastAPI(
     title='MetaBattle API',
-    version='0.7.0',
+    version='0.7.1',
     debug=True
 )
 app.add_middleware(
@@ -54,6 +54,10 @@ start_time = datetime.now()
 
 
 # Helpers
+
+def get_player_by_token(auth_token: str) -> Player:
+    return players.get_updated_from_token(auth_token)
+
 
 ResultT = TypeVar('ResultT')
 
@@ -149,9 +153,8 @@ async def obtain_auth_token(
 @app.post('/pve/start', tags=['PVE'])
 @wrap_exceptions
 async def start_new_pve_battle(
-        auth_token: str
+        player: Annotated[Player, Depends(get_player_by_token)]
 ) -> PveBattleInfo:
-    player = players.get_updated_from_token(auth_token)
     if player.pve_delay_seconds is not None:
         raise HTTPException(status_code=420, detail=f'PVE is not available for {player.pve_delay_seconds} seconds!')
     logger.debug(f'New PVE battle for {player.id}!')
@@ -165,11 +168,10 @@ async def start_new_pve_battle(
 @app.post('/pve/round', tags=['PVE'])
 @wrap_exceptions
 async def process_pve_battle_round(
-        auth_token: str,
+        player: Annotated[Player, Depends(get_player_by_token)],
         battle_id: str,  # TODO: remove after migration
         move: Move
 ) -> PveBattleInfo:
-    player = players.get_updated_from_token(auth_token)
     if player.current_pve_battle is None:
         raise HTTPException(status_code=420, detail=f'No active PVE battle for {player.id}!')
     pve_battle = db.pve_battles.get_by_primary_key(player.current_pve_battle.id)
@@ -197,11 +199,10 @@ class PveBetInfo(BaseModel):
 @app.post('/pve/bet/create', tags=['PVE'])
 @wrap_exceptions
 async def place_pve_bet_and_create_battle(
-        auth_token: str,
+        player: Annotated[Player, Depends(get_player_by_token)],
         amount: float
 ) -> MetaResponse[PveBetInfo]:
     try:
-        player = players.get_updated_from_token(auth_token)
         # TODO: check no battle currently
 
         logger.debug(f'New PVE bet from {player.id}, amount = {amount}.')
@@ -227,13 +228,12 @@ async def place_pve_bet_and_create_battle(
 @app.post('/pve/bet/verify', tags=['PVE'])
 @wrap_exceptions
 async def verify_pve_bet_and_start_battle(
-        auth_token: str,
+        player: Annotated[Player, Depends(get_player_by_token)],
         battle_id: str,
         amount: float,
         pay_txid: str
 ) -> MetaResponse[PveBattleInfo]:
     try:
-        player = players.get_updated_from_token(auth_token)
         pve_battle = db.pve_battles.get_by_primary_key(battle_id)
         if pve_battle.has_started():
             raise MetaExceptions.BATTLE_STARTED
@@ -280,15 +280,13 @@ async def get_pve_leaderboard(max_count: int | None = None) -> list[PlayerStats]
 
 @app.get('/player/', tags=['Player'])
 @wrap_exceptions
-async def get_player_by_auth_token(auth_token: str) -> PlayerInfo:
-    player = players.get_updated_from_token(auth_token)
+async def get_player_by_auth_token(player: Annotated[Player, Depends(get_player_by_token)]) -> PlayerInfo:
     return player.to_info()
 
 
 @app.get('/player/current-pve', tags=['Deprecated'])
 @wrap_exceptions
-async def get_player_current_battle(auth_token: str) -> PveBattleInfo | None:
-    player = players.get_updated_from_token(auth_token)
+async def get_player_current_battle(player: Annotated[Player, Depends(get_player_by_token)]) -> PveBattleInfo | None:
     return player.current_pve_battle
 
 

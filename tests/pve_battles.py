@@ -41,7 +41,7 @@ response = requests.post(f"{base_url}/auth/token", params={
 auth_token = response.json()["access_token"]
 print(f"\nAuth token: {auth_token}")
 
-BATTLES_TO_PLAY = 5
+BATTLES_TO_PLAY = 3
 battles_played = 0
 start_time = datetime.now()
 print(f"\nStarting {BATTLES_TO_PLAY} PVE battles, time = {start_time}", "\n")

@@ -31,7 +31,7 @@ def send_payment(receiver_address, amount, note):
     return txid
 
 
-BATTLES_TO_PLAY = 5
+BATTLES_TO_PLAY = 3
 # AUTH_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwbGF5ZXJfaWQiOiJJR0w1SkE1T1dYU0lMTUJKT1ZDNzVEVFVIREhXMkFBVDdNNTVHVk9HV05SRjVNUUZDRlY0VUFFRExJIiwidGltZXN0YW1wIjoxNzExMzc0MDg4fQ.08dV1jrfi0a_fkuaqyZH-8y9WBetO5-CUtuIg5hZPrI'
 AUTH_TOKEN = None
 
