@@ -11,9 +11,9 @@ from fastapi import FastAPI, HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
 from api import auth, db, players, rewards
+from api.background import start_bg_tasks
 from api.blockchain import TREASURY_ADDRESS
 from api.blockchain.meta_token import META_ASA_ID
-from api.blockchain.model import MetaReward
 from api.classes import MetaError
 from api.classes.meta_exception import MetaExceptions
 from api.game.model import Move, PveBattleInfo
@@ -292,12 +292,7 @@ async def resend_player_failed_rewards(password: str, player_id: str | None = No
 @wrap_exceptions
 async def resend_all_failed_rewards(password: str, max_count: int | None = None) -> dict:
     check_admin_password(password)
-    pending_rewards = db.meta_rewards.get_many(txid=None)
-    logger.info(f'In total {len(pending_rewards)} failed rewards...')
-    if max_count is not None:
-        pending_rewards = pending_rewards[:max_count]
-
-    return await rewards.resend_failed_rewards(pending_rewards)
+    return await rewards.resend_all_failed_rewards(max_count)
 
 
 # DB API
@@ -371,4 +366,5 @@ if __name__ == '__main__':
     if settings.migrate:
         migrate()
 
-    uvicorn.run('api.main:app', host='0.0.0.0', port=settings.server_port, workers=settings.workers_num)
+    with start_bg_tasks():
+        uvicorn.run('api.main:app', host='0.0.0.0', port=settings.server_port, workers=settings.workers_num)

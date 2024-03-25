@@ -17,8 +17,9 @@ def pay_meta_reward(player: Player, meta_reward: MetaReward) -> MetaReward:
         return meta_reward
 
     try:
-        meta_reward.txid = meta_token.send(player.id, meta_reward.amount, note=f'GODLIKE DANCE, {player.show_name}!')
-        if meta_reward.txid is not None:
+        txid = meta_token.send(player.id, meta_reward.amount, note=f'GODLIKE DANCE, {player.show_name}!')
+        if txid is not None:
+            meta_reward.txid = txid
             db.meta_rewards.update(meta_reward)
     except Exception as e:
         logger.error(f'Failed to send META reward, but it saved in DB. Error: {e}', exc_info=True)
@@ -113,3 +114,12 @@ async def resend_failed_rewards(pending_rewards: list[MetaReward]) -> dict:
             failed_rewards.append(sent_reward)
 
     return aggregate_reward_infos(successful_rewards, failed_rewards)
+
+
+async def resend_all_failed_rewards(max_count: int | None = None) -> dict:
+    pending_rewards = db.meta_rewards.get_many(txid=None)
+    logger.info(f'In total {len(pending_rewards)} failed rewards...')
+    if max_count is not None:
+        pending_rewards = pending_rewards[:max_count]
+
+    return await resend_failed_rewards(pending_rewards)

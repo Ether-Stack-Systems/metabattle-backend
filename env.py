@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     airtable_base_id: str
     airtable_table_name: str
 
+    resend_failed_rewards: bool = True
+
     # TODO: different game settings class
     pve_meta_reward_amount: float = 1
     pve_max_score: int = 2
