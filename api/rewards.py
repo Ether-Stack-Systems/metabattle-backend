@@ -1,6 +1,6 @@
 import logging
 
-from api import db
+from api import db, players
 from api.blockchain import TREASURY_ADDRESS, meta_token
 from api.blockchain.meta_token import amount_to_micros
 from api.blockchain.model import MetaReward, MetaBet
@@ -73,3 +73,43 @@ def calculate_meta_prize_amount(player: Player, meta_bet: MetaBet | None = None)
         return meta_bet.amount * 2
     metapunks_multiplier = 3 if len(player.metapunk_ids) > 0 else 1
     return settings.pve_meta_reward_amount * metapunks_multiplier
+
+
+def aggregate_reward_infos(sent_rewards: list[MetaReward], failed_rewards: list[MetaReward]) -> dict:
+    player_txns = {}
+    total_amount = 0
+    for reward in sent_rewards:
+        player_txns.setdefault(reward.player_id, []).append(
+            {
+                'amount': reward.amount,
+                'txid': reward.txid
+            }
+        )
+        total_amount += reward.amount
+    stats = {
+        'sent_count': len(sent_rewards),
+        'error_count': len(failed_rewards),
+        'total_meta_amount': total_amount
+    }
+    logger.info(f'Rewards sent: {stats}')
+    stats['sent_txns'] = player_txns
+    return stats
+
+
+async def resend_failed_rewards(pending_rewards: list[MetaReward]) -> dict:
+    successful_rewards = []
+    failed_rewards = []
+    player_by_id = {}
+    for reward in pending_rewards:
+        player = player_by_id.get(reward.player_id)
+        if player is None:
+            player = players.get_updated(reward.player_id)
+            player_by_id[player.id] = player
+
+        sent_reward = pay_meta_reward(player, reward)
+        if sent_reward.txid is not None:
+            successful_rewards.append(sent_reward)
+        else:
+            failed_rewards.append(sent_reward)
+
+    return aggregate_reward_infos(successful_rewards, failed_rewards)
