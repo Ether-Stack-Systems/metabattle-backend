@@ -3,16 +3,15 @@ from datetime import datetime
 
 from fastapi import HTTPException
 from pymongo.collection import Collection
-from typing import TypeVar, Generic, Any
+from typing import TypeVar, Generic, Any, Type
 
 EntityT = TypeVar('EntityT', bound='BaseEntity')
 
 
-# TODO: use BaseEntity (how it works now lol?)
 @dataclass
 class DbManager(Generic[EntityT]):
     name: str
-    elem_type: Any
+    elem_type: Type[EntityT]
     collection: Collection
     primary_key: str = 'id'
 
@@ -66,7 +65,7 @@ class DbManager(Generic[EntityT]):
         return self.collection.count_documents(kwargs)
 
     def update(self, item: EntityT) -> EntityT:
-        item.last_updated = datetime.now()
+        item.updated = datetime.now()
         item_dict = item.to_dict()
         self.collection.update_one(
             {self.primary_key: item_dict.get(self.primary_key)}, {'$set': item_dict}
@@ -74,7 +73,7 @@ class DbManager(Generic[EntityT]):
         return item
 
     def update_with(self, item: EntityT, **kwargs) -> EntityT:
-        item.last_updated = datetime.now()
+        item.updated = datetime.now()
         item_dict = item.to_dict()
         item_dict.update(kwargs)
         self.collection.update_one(
