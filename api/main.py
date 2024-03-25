@@ -1,6 +1,7 @@
 import logging
 import traceback
 from functools import wraps
+from typing import TypeVar
 
 import uvicorn
 from pydantic import BaseModel
@@ -12,6 +13,8 @@ from api import auth, db, players, rewards
 from api.blockchain import treasury_address
 from api.blockchain.meta_token import META_ASA_ID
 from api.blockchain.model import MetaReward
+from api.classes import MetaException
+from api.classes.meta_exception import MetaExceptions
 from api.game.model import Move, PveBattleInfo
 from api.game.pve import create_pve_battle, process_pve_round
 from api.metapunks import MetapunkInfo, get_wallet_metapunks
@@ -56,7 +59,20 @@ def wrap_exceptions(func):
             full_traceback = traceback.format_exc()
             logger.error(full_traceback)
             raise HTTPException(status_code=420, detail=f'Internal Error: {e}')
+
     return wrapper
+
+
+ResultT = TypeVar('ResultT')
+
+
+class MetaResponse[ResultT](BaseModel):
+    result: ResultT | None = None
+    error: str | None = None
+
+
+def response[T](result: T | None = None, error: str | None = None) -> MetaResponse[T]:
+    return MetaResponse[T](result=result, error=error)
 
 
 # AUTH API
@@ -139,33 +155,39 @@ class TxData(BaseModel):
     note: str
 
 
-class PveBetResponse(BaseModel):
+class PveBetInfo(BaseModel):
     battle_id: str
     pay_tx: TxData
 
 
-@app.post('/pve/bet/meta', tags=['PVE'])
+@app.post('/pve/bet/create', tags=['PVE'])
 @wrap_exceptions
 async def place_pve_bet_and_create_battle(
         auth_token: str,
         amount: float
-) -> PveBetResponse:
-    player = players.get_updated_from_token(auth_token)
-    # TODO: check no battle currently
+) -> MetaResponse[PveBetInfo]:
+    try:
+        player = players.get_updated_from_token(auth_token)
+        # TODO: check no battle currently
 
-    logger.debug(f'New PVE bet from {player.id}, amount = {amount}.')
+        logger.debug(f'New PVE bet from {player.id}, amount = {amount}.')
 
-    meta_bet = rewards.create_bet(player, amount)
-    pve_battle = create_pve_battle(player=player, max_score=settings.pve_bets_max_score, meta_bet=meta_bet)
-    return PveBetResponse(
-        battle_id=pve_battle.id,
-        pay_tx=TxData(
-            amount_micros=meta_bet.amount_micros,
-            asa_id=META_ASA_ID,
-            receiver_address=treasury_address,
-            note=f'{entity_id_to_metabattle_id("bet", meta_bet.id)}'
+        # TODO: method for bet pve create
+        meta_bet = rewards.create_bet(player, amount)
+        pve_battle = create_pve_battle(player=player, max_score=settings.pve_bets_max_score, meta_bet=meta_bet)
+        bet_info = PveBetInfo(
+            battle_id=pve_battle.id,
+            pay_tx=TxData(
+                amount_micros=meta_bet.amount_micros, asa_id=META_ASA_ID,
+                receiver_address=treasury_address,
+                note=f'{entity_id_to_metabattle_id("bet", meta_bet.id)}'
+            )
         )
-    )
+        return response(result=bet_info)
+    except MetaException as e:
+        return response(error=e.msg)
+    except Exception:
+        raise
 
 
 @app.post('/pve/bet/verify', tags=['PVE'])
@@ -175,19 +197,24 @@ async def verify_pve_bet_and_start_battle(
         battle_id: str,
         amount: float,
         pay_txid: str
-) -> PveBattleInfo:
-    player = players.get_updated_from_token(auth_token)
-    pve_battle = db.pve_battles.get_by_primary_key(battle_id)
-    if pve_battle.has_started():
-        raise HTTPException(status_code=420, detail=f'Battle {battle_id} has already started!')
+) -> MetaResponse[PveBattleInfo]:
+    try:
+        player = players.get_updated_from_token(auth_token)
+        pve_battle = db.pve_battles.get_by_primary_key(battle_id)
+        if pve_battle.has_started():
+            raise MetaExceptions.BATTLE_STARTED
 
-    logger.debug(f'Verifying PVE bet for {player.id}, battle_id = {battle_id}, amount = {amount}.')
+        logger.debug(f'Verifying PVE bet for {player.id}, battle_id = {battle_id}, amount = {amount}.')
 
-    meta_bet = rewards.verify_bet(player, amount, pay_txid)
-    pve_battle.meta_bet = meta_bet.to_info()
-    db.pve_battles.update(pve_battle)
+        meta_bet = rewards.verify_bet(player, amount, pay_txid)
+        pve_battle.meta_bet = meta_bet.to_info()
+        db.pve_battles.update(pve_battle)
 
-    return pve_battle.to_info()
+        return response(pve_battle.to_info())
+    except MetaException as e:
+        return response(error=e.msg)
+    except Exception:
+        raise
 
 
 class PlayerStats(BaseModel):

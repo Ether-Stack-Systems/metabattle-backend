@@ -31,38 +31,47 @@ def send_payment(receiver_address, amount, note):
     return txid
 
 
+BATTLES_TO_PLAY = 50
+AUTH_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwbGF5ZXJfaWQiOiJJR0w1SkE1T1dYU0lMTUJKT1ZDNzVEVFVIREhXMkFBVDdNNTVHVk9HV05SRjVNUUZDRlY0VUFFRExJIiwidGltZXN0YW1wIjoxNzExMzc0MDg4fQ.08dV1jrfi0a_fkuaqyZH-8y9WBetO5-CUtuIg5hZPrI'
+
+
 def test_api_flow():
-    response = requests.post(f"{base_url}/auth/verify", params={"algo_address": player_address})
-    verification_code = response.json()["verification_code"]
-    print(f"Verification code: {verification_code}")
+    auth_token = AUTH_TOKEN
 
-    params = algod_client.suggested_params()
-    note = f"{verification_code}"
-    unsigned_txn = transaction.PaymentTxn(player_address, params, player_address, 0, None, note)
-    signed_txn = unsigned_txn.sign(player_private_key)
-    verification_txid = algod_client.send_transaction(signed_txn)
-    print(f"Verification transaction sent with txid: {verification_txid}")
+    if auth_token is None:
+        response = requests.post(f"{base_url}/auth/verify", params={"algo_address": player_address})
+        verification_code = response.json()["verification_code"]
+        print(f"Verification code: {verification_code}")
 
-    try:
-        transaction.wait_for_confirmation(algod_client, verification_txid, 4)
-    except Exception as e:
-        print(e)
-        exit(1)
+        params = algod_client.suggested_params()
+        note = f"{verification_code}"
+        unsigned_txn = transaction.PaymentTxn(player_address, params, player_address, 0, None, note)
+        signed_txn = unsigned_txn.sign(player_private_key)
+        verification_txid = algod_client.send_transaction(signed_txn)
+        print(f"Verification transaction sent with txid: {verification_txid}")
 
-    response = requests.post(f"{base_url}/auth/token", params={
-        "algo_address": player_address,
-        "verification_txid": verification_txid
-    })
-    auth_token = response.json()["access_token"]
+        try:
+            transaction.wait_for_confirmation(algod_client, verification_txid, 4)
+        except Exception as e:
+            print(e)
+            exit(1)
+
+        response = requests.post(f"{base_url}/auth/token", params={
+            "algo_address": player_address,
+            "verification_txid": verification_txid
+        })
+        auth_token = response.json()["access_token"]
+
     print(f"Authentication token: {auth_token}", "\n")
 
-    BATTLES_TO_PLAY = 50
     for i in range(BATTLES_TO_PLAY):
         print(f"#{i + 1} BATTLE")
         amount = i + 1
-        response = requests.post(f"{base_url}/pve/bet/meta?auth_token={auth_token}&amount={amount}")
-        pay_tx_info = response.json()["pay_tx"]
-        battle_id = response.json()["battle_id"]
+        response = requests.post(f"{base_url}/pve/bet/create?auth_token={auth_token}&amount={amount}")
+        print(response.json())
+        result = response.json()["result"]
+        pay_tx_info = result["pay_tx"]
+        battle_id = result["battle_id"]
         print(f"META bet placed. Payment transaction note {pay_tx_info['note']}")
 
         pay_txid = send_payment(pay_tx_info["receiver_address"], pay_tx_info["amount_micros"], pay_tx_info["note"])
