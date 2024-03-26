@@ -11,13 +11,14 @@ from env import settings
 
 EntityT = TypeVar('EntityT', bound='BaseEntity')
 
-mongo_client = MongoClient(host=settings.mongodb_host, port=settings.mongodb_port)
+mongodb_client = MongoClient(host=settings.mongodb_host, port=settings.mongodb_port)
+mongodb_database = mongodb_client[settings.db_name]
 all_collections: dict[str, DbManager[EntityT]] = {}
 
 
-def new_collection(name: str, elem_type: type[EntityT]) -> DbManager[EntityT]:
-    db_manager = DbManager(name, elem_type, mongo_client[settings.service_name][name])
-    all_collections[name] = db_manager
+def create_db_manager(elem_type: type[EntityT]) -> DbManager[EntityT]:
+    db_manager = DbManager.create_for_type(elem_type, mongodb_database)
+    all_collections[db_manager.name] = db_manager
     return db_manager
 
 
@@ -25,10 +26,10 @@ def get_collection(name: str) -> DbManager[EntityT] | None:
     return all_collections.get(name)
 
 
-auth_verifications = new_collection('auth_verifications', AuthVerification)
-players = new_collection('players', Player)
-battles = new_collection('battles', Battle)
-pve_battles = new_collection('pve_battles', PveBattle)
-meta_rewards = new_collection('meta_rewards', MetaReward)
-meta_bets = new_collection('meta_bets', MetaBet)
-metapunk_battles = new_collection('metapunk_battles', MetapunkBattle)
+auth_verifications = create_db_manager(AuthVerification)
+players = create_db_manager(Player)
+battles = create_db_manager(Battle)
+pve_battles = create_db_manager(PveBattle)
+meta_rewards = create_db_manager(MetaReward)
+meta_bets = create_db_manager(MetaBet)
+metapunk_battles = create_db_manager(MetapunkBattle)

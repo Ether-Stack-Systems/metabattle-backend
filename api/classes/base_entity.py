@@ -2,7 +2,9 @@ import json
 from abc import abstractmethod
 from datetime import datetime
 
-from typing import Any, TypeVar, Generic, get_args
+from typing import Any, TypeVar, Generic
+
+from api.util import string_to_snake_case
 
 EntityT = TypeVar('EntityT')
 
@@ -22,10 +24,20 @@ class BaseEntity(Generic[EntityT]):
         pass
 
     @classmethod
-    def from_dict(cls, data: dict) -> EntityT:
+    def primary_key_name(cls) -> str:
+        return 'id'
+
+    @property
+    def primary_key(self) -> Any:
+        return getattr(self, self.primary_key_name())
+
+    @classmethod
+    def from_dict(cls, data: dict | None) -> EntityT | None:
+        if data is None:
+            return None
         return cls.from_dict(data)
 
-    def to_dict(self):
+    def to_dict(self) -> dict:
         return self.to_dict()
 
     def field(self, name: str, default_factory: callable = None) -> Any:
@@ -35,12 +47,13 @@ class BaseEntity(Generic[EntityT]):
             setattr(self, name, res)
         return res
 
-    def __init_subclass__(cls) -> None:
-        cls._class = get_args(cls.__orig_bases__[0])[0]  # type: ignore
-
-    def get_class(self):
-        return self._class
-
-    def format_str(self) -> str:
+    def pretty_str(self) -> str:
         return json.dumps(self.to_dict(), indent=4, default=str)
 
+    @classmethod
+    def type_name(cls) -> str:
+        return cls.__name__
+
+    @classmethod
+    def type_name_snake_case(cls) -> str:
+        return string_to_snake_case(cls.type_name())

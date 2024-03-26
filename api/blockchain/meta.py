@@ -23,7 +23,7 @@ def micros_to_amount(micros: int) -> float:
     return micros / META_MULTIPLIER
 
 
-def send(address: str, amount: float, note: str | None = None) -> str:
+def send(address: str, amount: float, note: str | None = None, wait_rounds: int | None = None) -> str:
     logger.debug(f'Sending {amount} META to {address}!')
     amount_micros = amount_to_micros(amount)
 
@@ -38,6 +38,9 @@ def send(address: str, amount: float, note: str | None = None) -> str:
     )
     signed_txn = unsigned_txn.sign(TREASURY_PRIVATE_KEY)
     txid = algod_client.send_transaction(signed_txn)
+
+    if wait_rounds is not None:
+        _ = get_transfer_info_with_wait(txid, wait_rounds=wait_rounds)
 
     return txid
 

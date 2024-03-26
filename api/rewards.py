@@ -17,10 +17,14 @@ def pay_meta_reward(player: Player, meta_reward: MetaReward) -> MetaReward:
         return meta_reward
 
     try:
-        txid = meta.send(player.id, meta_reward.amount, note=f'GODLIKE DANCE, {player.show_name}!')
-        if txid is not None:
-            meta_reward.txid = txid
-            db.meta_rewards.update(meta_reward)
+        txid = meta.send(
+            player.id,
+            meta_reward.amount,
+            note=f'GODLIKE DANCE, {player.show_name}!',
+            wait_rounds=settings.tx_wait_rounds
+        )
+        meta_reward.txid = txid
+        db.meta_rewards.update(meta_reward)
     except Exception as e:
         logger.error(f'Failed to send META reward, but it saved in DB. Error: {e}', exc_info=True)
 
@@ -28,8 +32,7 @@ def pay_meta_reward(player: Player, meta_reward: MetaReward) -> MetaReward:
 
 
 def pay_meta(player: Player, battle_id: str, amount: float, bet_id: str | None = None) -> MetaReward:
-    already_paid = db.meta_rewards.count(battle_id=battle_id) > 0
-    if already_paid:
+    if db.meta_rewards.exists(battle_id=battle_id):
         raise MetaError(
             code=ErrorCode.REWARD_ALREADY_PAID,
             message=f'Reward for battle {battle_id} is already paid!'

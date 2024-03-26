@@ -1,4 +1,5 @@
 import json
+import re
 import uuid
 from datetime import datetime
 from typing import Generic, TypeVar, Any
@@ -68,3 +69,7 @@ class EnumPro(Generic[EntityT]):
     @classmethod
     def by_name(cls, name: str) -> EntityT:
         return getattr(cls, name)
+
+
+def string_to_snake_case(s: str) -> str:
+    return re.sub(r'(?<!^)(?=[A-Z])', '_', s).lower()

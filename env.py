@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     airtable_table_name: str
 
     resend_failed_rewards: bool = False
+    tx_wait_rounds: int = 4
 
     # TODO: different game settings class
     pve_meta_reward_amount: float = 1
@@ -36,6 +37,10 @@ class Settings(BaseSettings):
 
     pve_limit_period: timedelta = timedelta(days=1)
     pve_battles_limit: int = 50
+
+    @property
+    def db_name(self):
+        return self.service_name
 
     model_config = SettingsConfigDict(env_file='.env', env_file_encoding='utf-8')
 

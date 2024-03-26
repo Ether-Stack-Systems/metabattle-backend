@@ -1,9 +1,13 @@
 from dataclasses import dataclass
 from datetime import datetime
+from functools import cached_property
 
-from fastapi import HTTPException
 from pymongo.collection import Collection
 from typing import TypeVar, Generic, Any, Type
+
+from pymongo.database import Database
+
+from api.classes.db_error import DbError
 
 EntityT = TypeVar('EntityT', bound='BaseEntity')
 
@@ -13,7 +17,6 @@ class DbManager(Generic[EntityT]):
     name: str
     elem_type: Type[EntityT]
     collection: Collection
-    primary_key: str = 'id'
 
     def create(self, item: EntityT) -> EntityT:
         self.collection.insert_one(item.to_dict())
@@ -28,32 +31,33 @@ class DbManager(Generic[EntityT]):
         item = self.elem_type(**kwargs)
         return self.create(item)
 
-    def get_one(self, **kwargs) -> EntityT:
-        item_dict = self.collection.find_one(kwargs)
-        return self.from_dict(item_dict)
+    def get_one(self, **kwargs) -> EntityT | None:
+        res = self.collection.find_one(kwargs)
+        if res is None:
+            return None
+        return self.item_from_dict(dict(res))
 
     def get_by_primary_key(self, val: Any, throw_ex: bool = True) -> EntityT:
-        res = self.get_one(**{self.primary_key: val})
+        res = self.get_one(**{self.primary_key_name: val})
         if res is None and throw_ex:
-            raise HTTPException(status_code=404, detail=f'No {self.name} found with {self.primary_key}={val}')
+            raise DbError(code=404, message=f'No {self.name} found with {self.primary_key_name}={val}')
         return res
 
     def get_or_create(self, item: EntityT) -> EntityT:
-        item_dict = item.to_dict()
-        res = self.get_by_primary_key(item_dict.get(self.primary_key), throw_ex=False)
+        res = self.get_by_primary_key(self.primary_key_name, throw_ex=False)
         if res is None:
             res = self.create(item)
         return res
 
     def get_or_create_with(self, **kwargs) -> EntityT:
-        res = self.get_by_primary_key(kwargs.get(self.primary_key), throw_ex=False)
+        res = self.get_by_primary_key(kwargs.get(self.primary_key_name), throw_ex=False)
         if res is None:
             res = self.create_with(**kwargs)
         return res
 
     def get_many(self, **kwargs) -> list[EntityT]:
         items = self.collection.find(kwargs)
-        return [self.elem_type.from_dict(i) for i in items]
+        return [self.item_from_dict(i) for i in items]
 
     def get_by_array(self, field_name: str, values: list[Any]) -> list[EntityT]:
         return self.get_many(**{field_name: {'$in': values}})
@@ -61,35 +65,48 @@ class DbManager(Generic[EntityT]):
     def get_all(self) -> list[EntityT]:
         return self.get_many()
 
-    def count(self, **kwargs) -> int:
-        return self.collection.count_documents(kwargs)
-
     def update(self, item: EntityT) -> EntityT:
         item.updated = datetime.now()
         item_dict = item.to_dict()
         self.collection.update_one(
-            {self.primary_key: item_dict.get(self.primary_key)}, {'$set': item_dict}
+            {self.primary_key_name: item.primary_key}, {'$set': item_dict}
         )
         return item
 
     def update_with(self, item: EntityT, **kwargs) -> EntityT:
-        item.updated = datetime.now()
+        kwargs['updated'] = datetime.now()
+        self.collection.update_one(
+            {self.primary_key_name: item.primary_key}, {'$set': kwargs}
+        )
         item_dict = item.to_dict()
         item_dict.update(kwargs)
-        self.collection.update_one(
-            {self.primary_key: item_dict.get(self.primary_key)}, {'$set': item_dict}
-        )
-        return self.from_dict(item_dict)
+        return self.item_from_dict(item_dict)
 
-    def remove(self, item: EntityT):
-        item_dict = item.to_dict()
-        return self.collection.delete_one(
-            {self.primary_key: item_dict.get(self.primary_key)}
+    def remove(self, item: EntityT) -> bool:
+        res = self.collection.delete_one(
+            {self.primary_key_name: item.primary_key}
         )
+        return res.deleted_count > 0
 
     def remove_by(self, **kwargs) -> int:
         res = self.collection.delete_many(kwargs)
         return res.deleted_count
 
-    def from_dict(self, item_dict: dict | None = None) -> EntityT:
-        return self.elem_type.from_dict(item_dict) if item_dict is not None else None
+    def count(self, **kwargs) -> int:
+        return self.collection.count_documents(kwargs)
+
+    def exists(self, **kwargs) -> bool:
+        return self.count(**kwargs) > 0
+
+    def item_from_dict(self, item_dict: dict) -> EntityT:
+        return self.elem_type.from_dict(item_dict)
+
+    @cached_property
+    def primary_key_name(self) -> str:
+        return self.elem_type.primary_key_name()
+
+    @classmethod
+    def create_for_type(cls, elem_type: Type[EntityT], mongodb_database: Database) -> 'DbManager[EntityT]':
+        name = f'{elem_type.type_name_snake_case()}s'
+        collection = mongodb_database[name]
+        return cls(name, elem_type, collection)
