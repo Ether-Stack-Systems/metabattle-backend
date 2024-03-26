@@ -39,8 +39,8 @@ AUTH_TOKEN = None
 
 
 def test_api_flow(battles_to_play: int):
-    print(f'Auth + Play {battles_to_play} PvE Bet Battles!\n\n')
-    print(f'Player address: {player_address}\n\n')
+    print(f'\nAuth + Play {battles_to_play} PvE Bet Battles!\n')
+    print(f'Player address: {player_address}\n')
     auth_token = AUTH_TOKEN
 
     if auth_token is None:
@@ -55,22 +55,16 @@ def test_api_flow(battles_to_play: int):
         verification_txid = algod_client.send_transaction(signed_txn)
         print(f"Verification transaction sent with txid: {verification_txid}")
 
-        try:
-            transaction.wait_for_confirmation(algod_client, verification_txid, 4)
-        except Exception as e:
-            print(e)
-            exit(1)
-
         response = requests.post(f"{base_url}/auth/token", params={
             "algo_address": player_address,
             "verification_txid": verification_txid
         })
         auth_token = response.json()["access_token"]
 
-    print(f"Authentication token: {auth_token}", "\n")
+    print(f"Authentication token: {auth_token}")
 
     for i in range(battles_to_play):
-        print(f"\n#{i + 1} BATTLE")
+        print(f"#{i + 1} BATTLE")
         amount = i + 1
         response = requests.post(f"{base_url}/pve/bet/create?auth_token={auth_token}&amount={amount}")
         result = response.json()["result"]
@@ -98,8 +92,10 @@ def test_api_flow(battles_to_play: int):
             if battle_state.get("end") is not None:
                 result = battle_state["end"]["result"]
                 meta_earned = battle_state["end"]["meta_earned"]
-                print(f"Battle ended. Result: {result}, META earned: {meta_earned}.\n")
+                print(f"\nBattle ended. Result: {result}, META earned: {meta_earned}.\n")
                 break
+
+        print(f'\nPlayed {battles_to_play} PvE Bet Battles!')
 
 
 if __name__ == "__main__":

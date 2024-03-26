@@ -14,8 +14,7 @@ from api import auth, db, players, rewards
 from api.background import start_bg_tasks
 from api.blockchain import TREASURY_ADDRESS
 from api.blockchain.meta import META_ASA_ID
-from api.classes import MetaError
-from api.classes.meta_exception import MetaExceptions
+from api.classes import MetaError, MetaExceptions
 from api.game.model import Move, PveBattleInfo
 from api.game.pve import create_pve_battle, process_pve_round
 from api.metapunks import MetapunkInfo, get_wallet_metapunks

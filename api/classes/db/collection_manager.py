@@ -7,7 +7,7 @@ from typing import TypeVar, Generic, Any, Type
 
 from pymongo.database import Database
 
-from api.classes.db_error import DbError
+from api.classes.db import DbError
 
 EntityT = TypeVar('EntityT', bound='BaseEntity')
 

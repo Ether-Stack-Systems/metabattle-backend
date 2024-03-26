@@ -4,8 +4,7 @@ from algosdk import transaction
 
 from api.blockchain import algod_client, TREASURY_ADDRESS, TREASURY_PRIVATE_KEY
 from api.blockchain.base import TxInfo, get_transfer_info_with_wait, TX_WAIT_ROUNDS
-from api.classes import MetaError
-from api.classes.meta_exception import ErrorCode
+from api.classes import MetaError, ErrorCode
 
 META_DECIMALS = 6
 META_MULTIPLIER = 10 ** META_DECIMALS

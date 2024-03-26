@@ -2,7 +2,7 @@ from pymongo import MongoClient
 from pymongo.database import Database
 
 from api.blockchain.model import MetaReward, MetaBet
-from api.classes.database import EntitiesDatabase
+from api.classes.db import EntitiesDatabase
 from api.game.model import Battle, PveBattle
 from api.model import AuthVerification, Player
 from env import settings

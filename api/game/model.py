@@ -5,7 +5,7 @@ from enum import Enum
 from dataclasses_json import dataclass_json
 
 from api.blockchain.model import MetaBetInfo
-from api.classes.base_entity import BaseEntity
+from api.classes.db import BaseEntity
 from api.util import get_uuid
 
 

@@ -23,8 +23,8 @@ player_address = account.address_from_private_key(player_private_key)
 
 
 def test_api_flow(battles_to_play: int):
-    print(f'Auth + Play {battles_to_play} PvE Battles!\n\n')
-    print(f"Player address: {player_address}\n\n")
+    print(f'\nAuth + Play {battles_to_play} PvE Battles!\n')
+    print(f"Player address: {player_address}\n")
 
     # Get verification code
     response = requests.post(f"{base_url}/auth/verify", params={"algo_address": player_address})
