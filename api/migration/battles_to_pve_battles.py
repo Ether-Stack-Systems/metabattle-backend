@@ -1,4 +1,4 @@
-# TODO: became obsolete after removing Battle class
+# became obsolete after removing Battle class
 #
 # import logging
 #

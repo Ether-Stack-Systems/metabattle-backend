@@ -17,7 +17,6 @@ class PlayerInfo:
     metapunk_ids: list[int] = field(default_factory=list)
     name: str | None = None
     delay_before_next_pve_seconds: int | None = None
-    current_battle_id: str | None = None
     current_pve_battle: PveBattleInfo | None = None
     pve_delay_seconds: int | None = None
 
@@ -31,8 +30,6 @@ class Player(BaseEntity['Player']):
     metapunk_ids: list[int] = field(default_factory=list)
 
     auth_token: str | None = None
-    # TODO: remove after migration to current_pve_battle
-    current_battle_id: str | None = None
     current_pve_battle: PveBattleInfo | None = None
 
     pve_count: int = 0
@@ -59,7 +56,6 @@ class Player(BaseEntity['Player']):
             pve_won=self.pve_won,
             metapunk_ids=self.metapunk_ids,
             delay_before_next_pve_seconds=self.pve_delay_seconds,
-            current_battle_id=self.current_battle_id,
             current_pve_battle=self.current_pve_battle,
             pve_delay_seconds=self.pve_delay_seconds
         )

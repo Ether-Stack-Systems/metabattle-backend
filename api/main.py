@@ -173,7 +173,6 @@ async def start_new_pve_battle(
 @wrap_exceptions
 async def process_pve_battle_round(
         player: Annotated[Player, Depends(get_player_by_token)],
-        battle_id: str,  # TODO: remove after migration
         move: Move
 ) -> PveBattleInfo:
     if player.current_pve_battle is None:
@@ -370,9 +369,9 @@ class DbGetParams(BaseModel):
     reverse: bool = False
 
 
-@app.post('/db/get_many', tags=['DB'])
+@app.post('/db/find', tags=['DB'])
 @wrap_exceptions
-async def get_any_entities_by_dict_query(
+async def get_entities_by_dict_query(
         password: str,
         params: DbGetParams
 ) -> list[dict]:

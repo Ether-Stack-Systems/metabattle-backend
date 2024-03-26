@@ -34,7 +34,6 @@ class PveBattleInfo:
     id: str
     max_score: int
     meta_prize_amount: float
-    battle_id: str | None = None  # TODO: remove after migration
     meta_bet: MetaBetInfo | None = None
     score: int = 0
     pc_score: int = 0
@@ -80,7 +79,6 @@ class PveBattle(BaseEntity['PveBattle']):
             max_score=self.max_score,
             meta_prize_amount=self.meta_prize_amount,
             meta_bet=self.meta_bet,
-            battle_id=self.id,  # TODO: remove after migration
             score=score,
             pc_score=pc_score,
             rounds=self.rounds,

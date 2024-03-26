@@ -21,8 +21,6 @@ def create_pve_battle(player: Player, max_score: int = 1, meta_bet: MetaBet | No
         meta_bet=meta_bet.to_info() if meta_bet is not None else None
     )
     db.pve_battles.create(pve)
-    # TODO: remove after migration to current_pve_battle
-    player.current_battle_id = pve.id
     player.current_pve_battle = pve.to_info()
     db.players.update(player)
     if meta_bet is not None:
@@ -65,7 +63,6 @@ def record_player_pve(pve_battle: PveBattle, player: Player) -> Player:
     player.pve_count += 1
     player.day_battle_count = (player.day_battle_count or 0) + 1
     player.current_pve_battle = None
-    player.current_battle_id = None
 
     if pve_battle.player_won():
         player.pve_won += 1
