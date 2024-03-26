@@ -4,17 +4,11 @@ import requests
 from algosdk import mnemonic, transaction, account
 from algosdk.v2client import algod
 
+from tests.util import get_test_params
+
 # Configure Algorand client
 algod_address = "https://mainnet-api.algonode.network"  # Replace with your Algorand node API address
 algod_client = algod.AlgodClient("", algod_address)
-
-LOCAL_API_URL = "http://localhost:5228"
-SERVER_API_URL = "https://api.metabattle.app"
-
-BATTLES_TO_PLAY = 3
-AUTH_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwbGF5ZXJfaWQiOiJJR0w1SkE1T1dYU0lMTUJKT1ZDNzVEVFVIREhXMkFBVDdNNTVHVk9HV05SRjVNUUZDRlY0VUFFRExJIiwidGltZXN0YW1wIjoxNzExMzc0MDg4fQ.08dV1jrfi0a_fkuaqyZH-8y9WBetO5-CUtuIg5hZPrI'
-
-base_url = LOCAL_API_URL
 
 # TEST acc
 player_mnemonic = "come neither teach balance situate dragon between absent mule leader west mask blanket option deny south health update now upon biology luxury loud absorb seminar"
@@ -23,8 +17,8 @@ player_private_key = mnemonic.to_private_key(player_mnemonic)
 player_address = account.address_from_private_key(player_private_key)
 
 
-def test_api_flow(battles_to_play: int, auth_token: str | None):
-    print(f'\nAuth + Play {battles_to_play} PvE Battles!\n')
+def test_api_flow(base_url: str, battles_to_play: int, auth_token: str | None):
+    print(f'\n+ Auth + {battles_to_play} PvE battles!\n')
     print(f"Player address: {player_address}\n")
 
     if auth_token is None:
@@ -95,24 +89,6 @@ def test_api_flow(battles_to_play: int, auth_token: str | None):
 
 
 if __name__ == "__main__":
-    import sys
+    params = get_test_params()
 
-    # TODO: refactor arg parsing to use lib
-
-    battles_to_play = BATTLES_TO_PLAY
-    auth_token = None
-    if len(sys.argv) > 1:
-        first_arg = sys.argv[1]
-        if first_arg == '--no-auth':
-            auth_token = AUTH_TOKEN
-        else:
-            battles_to_play = int(sys.argv[1])
-
-        if len(sys.argv) > 2:
-            second_arg = sys.argv[2]
-            if second_arg == '--no-auth':
-                auth_token = AUTH_TOKEN
-            else:
-                battles_to_play = int(sys.argv[2])
-
-    test_api_flow(battles_to_play, auth_token)
+    test_api_flow(params.api_url, params.battle_count, params.auth_token)

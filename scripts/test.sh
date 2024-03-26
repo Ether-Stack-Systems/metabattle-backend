@@ -2,7 +2,7 @@
 
 set -e
 
-pipenv run python tests/pve_battles.py 1 --no-auth
-pipenv run python tests/bet_pve_battles.py 1 --no-auth
+pipenv run python -m tests.pve_battles "$@"
+pipenv run python -m tests.bet_pve_battles "$@"
 
-echo "\nAll tests passed!"
+echo "\nOK LFG BRO WAGMI!"

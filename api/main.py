@@ -20,7 +20,6 @@ from core.blockchain.meta import META_ASA_ID
 from core.classes import MetaError, ErrorCode
 from api.database.model.battles import Move
 from api.process.pve_battles import create_pve_battle, process_pve_round, process_pve_timeout
-from api.process.metapunks import MetapunkInfo, get_wallet_metapunks
 from api.migration import migrate
 from core.util import entity_id_to_metabattle_id
 from env import settings
@@ -285,7 +284,7 @@ class PlayerStats(BaseModel):
     meta_earned: float
 
 
-@app.post('/pve/timeout')
+@app.post('/pve/timeout', tags=['PVE'])
 @wrap_exceptions
 async def end_battle_because_of_timeout(player: Annotated[Player, Depends(get_player_by_token)]) -> PlayerInfo:
     if player.current_pve_battle is None:
@@ -338,19 +337,7 @@ async def get_player_by_auth_token_or_wallet(auth_token: str | None = None, play
     return player.to_info()
 
 
-@app.get('/player/current-pve', tags=['Deprecated'])
-@wrap_exceptions
-async def get_player_current_battle(player: Annotated[Player, Depends(get_player_by_token)]) -> PveBattleInfo | None:
-    return player.current_pve_battle
-
-
-@app.get('/player/metapunks', tags=['Deprecated'])
-@wrap_exceptions
-async def get_player_metapunks(player_id: str) -> list[MetapunkInfo]:
-    return get_wallet_metapunks(player_id)
-
-
-# ADMIN API
+# REWARDS API
 
 def check_admin_password(password: str) -> None:
     if password != settings.admin_password:
