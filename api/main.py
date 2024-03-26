@@ -17,7 +17,7 @@ from api.process import players, rewards, auth
 from api.background import start_bg_tasks
 from core.blockchain import TREASURY_ADDRESS
 from core.blockchain.meta import META_ASA_ID
-from core.classes import MetaError, MetaExceptions
+from core.classes import MetaError, MetaExceptions, ErrorCode
 from api.database.model.battles import Move
 from api.process.pve_battles import create_pve_battle, process_pve_round
 from api.process.metapunks import MetapunkInfo, get_wallet_metapunks
@@ -204,6 +204,11 @@ async def place_pve_bet_and_create_battle(
         amount: float
 ) -> MetaResponse[PveBetInfo]:
     try:
+        if amount > settings.pve_bets_max_amount:
+            raise MetaError(
+                code=ErrorCode.BET_AMOUNT_TOO_BIG,
+                message=f'Max bet is {settings.pve_bets_max_bet_amount} $META!'
+            )
         # TODO: check no battle currently
 
         logger.debug(f'New PVE bet from {player.id}, amount = {amount}.')
@@ -235,6 +240,12 @@ async def verify_pve_bet_and_start_battle(
         pay_txid: str
 ) -> MetaResponse[PveBattleInfo]:
     try:
+        if amount > settings.pve_bets_max_amount:
+            raise MetaError(
+                code=ErrorCode.BET_AMOUNT_TOO_BIG,
+                message=f'Max bet is {settings.pve_bets_max_bet_amount} $META!'
+            )
+
         pve_battle = db.pve_battles.get_by_primary_key(battle_id)
         if pve_battle.has_started():
             raise MetaExceptions.BATTLE_STARTED
