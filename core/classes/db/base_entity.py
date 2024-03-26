@@ -4,7 +4,7 @@ from datetime import datetime
 
 from typing import Any, TypeVar, Generic
 
-from api.util import string_to_snake_case
+from core.util import string_to_snake_case
 
 EntityT = TypeVar('EntityT')
 

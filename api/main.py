@@ -10,24 +10,25 @@ from pydantic import BaseModel
 from fastapi import FastAPI, HTTPException, Depends
 from starlette.middleware.cors import CORSMiddleware
 
-from api import auth, db, players, rewards
+from api.database import db
+from api.database.model.players import Player, PlayerInfo
+from api.process import players, rewards, auth
 from api.background import start_bg_tasks
-from api.blockchain import TREASURY_ADDRESS
-from api.blockchain.meta import META_ASA_ID
-from api.classes import MetaError, MetaExceptions
-from api.game.model import Move, PveBattleInfo
+from core.blockchain import TREASURY_ADDRESS
+from core.blockchain.meta import META_ASA_ID
+from core.classes import MetaError, MetaExceptions
+from api.database.model.battles import Move, PveBattleInfo
 from api.game.pve import create_pve_battle, process_pve_round
-from api.metapunks import MetapunkInfo, get_wallet_metapunks
+from api.process.metapunks import MetapunkInfo, get_wallet_metapunks
 from api.migration import migrate
-from api.model import PlayerInfo, Player
-from api.util import entity_id_to_metabattle_id
+from core.util import entity_id_to_metabattle_id
 from env import settings
 
 
 # TODO: create app in separate file
 app = FastAPI(
     title='MetaBattle API',
-    version='0.7.1',
+    version='0.8.0',
     debug=True
 )
 app.add_middleware(

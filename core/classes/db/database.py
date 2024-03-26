@@ -1,8 +1,6 @@
 from typing import Type
 
-from pymongo.database import Database
-
-from api.classes import CollectionManager
+from pymongo.database import Database as MongoDatabase
 
 
 # HOW TO IMPLEMENT THIS CLASS? Example!
@@ -13,14 +11,16 @@ from api.classes import CollectionManager
 #         self.players = self.create_collection_manager_for_type(Player)
 #
 class EntitiesDatabase:
-    def __init__(self, mongodb_database: Database):
+    def __init__(self, mongodb_database: MongoDatabase):
         self.mongodb_database = mongodb_database
         self.collection_manager_by_name = {}
 
-    def get_collection_by_name(self, name: str) -> CollectionManager | None:
+    def get_collection_by_name(self, name: str) -> 'CollectionManager | None':
         return self.collection_manager_by_name.get(name)
 
-    def create_collection_manager_for_type[EntityT](self, elem_type: Type[EntityT]) -> CollectionManager[EntityT]:
+    def create_collection_manager_for_type[EntityT](self, elem_type: Type[EntityT]) -> 'CollectionManager[EntityT]':
+        from core.classes import CollectionManager
+
         collection_manager = CollectionManager.create_for_type(elem_type, self.mongodb_database)
         self.collection_manager_by_name[collection_manager.name] = collection_manager
         return collection_manager

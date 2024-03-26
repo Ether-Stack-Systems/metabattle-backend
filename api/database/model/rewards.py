@@ -3,8 +3,8 @@ from datetime import datetime
 
 from dataclasses_json import dataclass_json
 
-from api.classes import BaseEntity
-from api.util import get_uuid
+from core.classes.db import BaseEntity
+from core.util import get_uuid
 
 
 @dataclass_json

@@ -1,6 +1,6 @@
 import logging
 
-from api import db
+from api.database import db
 
 logger = logging.getLogger(__name__)
 

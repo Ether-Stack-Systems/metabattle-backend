@@ -5,8 +5,8 @@ import multiprocessing
 from contextlib import contextmanager
 from datetime import datetime
 
-from api import rewards
-from api.util import format_datetime
+from api.process import rewards
+from core.util import format_datetime
 from env import settings
 
 spawn = multiprocessing.get_context('spawn')

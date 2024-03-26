@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from dataclasses_json import dataclass_json
 
-from api.blockchain import indexer_client
+from core.blockchain import indexer_client
 
 
 @dataclass_json

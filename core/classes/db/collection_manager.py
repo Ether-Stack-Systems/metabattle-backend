@@ -2,12 +2,17 @@ from dataclasses import dataclass
 from datetime import datetime
 from functools import cached_property
 
-from pymongo.collection import Collection
+from pymongo.collection import Collection as MongoCollection
 from typing import TypeVar, Generic, Any, Type
 
 from pymongo.database import Database
 
-from api.classes.db import DbError
+
+@dataclass
+class DbError(Exception):
+    code: int
+    message: str
+
 
 EntityT = TypeVar('EntityT', bound='BaseEntity')
 
@@ -16,7 +21,7 @@ EntityT = TypeVar('EntityT', bound='BaseEntity')
 class CollectionManager(Generic[EntityT]):
     name: str
     elem_type: Type[EntityT]
-    mongodb_collection: Collection
+    mongodb_collection: MongoCollection
 
     def create(self, item: EntityT) -> EntityT:
         self.mongodb_collection.insert_one(item.to_dict())

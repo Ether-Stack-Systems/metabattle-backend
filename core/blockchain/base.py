@@ -4,8 +4,8 @@ from enum import Enum
 from algosdk import mnemonic, account, transaction
 from algosdk.v2client import indexer, algod
 
-from api.blockchain.util import decode_b64
-from api.classes import MetaError, ErrorCode
+from core.blockchain.util import decode_b64
+from core.classes import MetaError, ErrorCode
 from env import settings
 
 

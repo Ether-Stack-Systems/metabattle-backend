@@ -1,12 +1,14 @@
 import logging
 
-from api import db, players
-from api.blockchain import TREASURY_ADDRESS, meta
-from api.blockchain.model import MetaReward, MetaBet
-from api.classes import MetaError, ErrorCode
-from api.model import Player
-from api.util import entity_id_from_metabattle_id
+from api import process
+from api.database import db
+from api.database.model.players import Player
+from api.database.model.rewards import MetaReward, MetaBet
+from core.blockchain import TREASURY_ADDRESS, meta
+from core.classes import MetaError, ErrorCode
+from core.util import entity_id_from_metabattle_id
 from env import settings
+
 
 logger = logging.getLogger(__name__)
 
@@ -122,7 +124,7 @@ async def resend_failed_rewards(pending_rewards: list[MetaReward]) -> dict:
     for reward in pending_rewards:
         player = player_by_id.get(reward.player_id)
         if player is None:
-            player = players.get_updated(reward.player_id)
+            player = process.players.get_updated(reward.player_id)
             player_by_id[player.id] = player
 
         sent_reward = pay_meta_reward(player, reward, wait_rounds=settings.tx_wait_rounds)

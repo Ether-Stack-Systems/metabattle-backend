@@ -12,6 +12,7 @@ LOCAL_API_URL = "http://localhost:5228"
 SERVER_API_URL = "https://api.metabattle.app"
 
 BATTLES_TO_PLAY = 3
+AUTH_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwbGF5ZXJfaWQiOiJJR0w1SkE1T1dYU0lMTUJKT1ZDNzVEVFVIREhXMkFBVDdNNTVHVk9HV05SRjVNUUZDRlY0VUFFRExJIiwidGltZXN0YW1wIjoxNzExMzc0MDg4fQ.08dV1jrfi0a_fkuaqyZH-8y9WBetO5-CUtuIg5hZPrI'
 
 base_url = LOCAL_API_URL
 
@@ -22,29 +23,31 @@ player_private_key = mnemonic.to_private_key(player_mnemonic)
 player_address = account.address_from_private_key(player_private_key)
 
 
-def test_api_flow(battles_to_play: int):
+def test_api_flow(battles_to_play: int, auth_token: str | None):
     print(f'\nAuth + Play {battles_to_play} PvE Battles!\n')
     print(f"Player address: {player_address}\n")
 
-    # Get verification code
-    response = requests.post(f"{base_url}/auth/verify", params={"algo_address": player_address})
-    verification_code = response.json()["verification_code"]
-    print(f"Verification code: {verification_code}")
+    if auth_token is None:
+        # Get verification code
+        response = requests.post(f"{base_url}/auth/verify", params={"algo_address": player_address})
+        verification_code = response.json()["verification_code"]
+        print(f"Verification code: {verification_code}")
 
-    # Build and sign verification transaction
-    params = algod_client.suggested_params()
-    note = f"{verification_code}"
-    unsigned_txn = transaction.PaymentTxn(player_address, params, player_address, 0, None, note)
-    signed_txn = unsigned_txn.sign(player_private_key)
-    verification_txid = algod_client.send_transaction(signed_txn)
-    print(f"Verification transaction sent with txid: {verification_txid}")
+        # Build and sign verification transaction
+        params = algod_client.suggested_params()
+        note = f"{verification_code}"
+        unsigned_txn = transaction.PaymentTxn(player_address, params, player_address, 0, None, note)
+        signed_txn = unsigned_txn.sign(player_private_key)
+        verification_txid = algod_client.send_transaction(signed_txn)
+        print(f"Verification transaction sent with txid: {verification_txid}")
 
-    # Get authentication token
-    response = requests.post(f"{base_url}/auth/token", params={
-        "algo_address": player_address,
-        "verification_txid": verification_txid
-    })
-    auth_token = response.json()["access_token"]
+        # Get authentication token
+        response = requests.post(f"{base_url}/auth/token", params={
+            "algo_address": player_address,
+            "verification_txid": verification_txid
+        })
+        auth_token = response.json()["access_token"]
+
     print(f"\nAuth token: {auth_token}")
 
     battles_played = 0
@@ -94,8 +97,22 @@ def test_api_flow(battles_to_play: int):
 if __name__ == "__main__":
     import sys
 
-    battles_to_play = BATTLES_TO_PLAY
-    if len(sys.argv) > 1:
-        battles_to_play = int(sys.argv[1])
+    # TODO: refactor arg parsing to use lib
 
-    test_api_flow(battles_to_play)
+    battles_to_play = BATTLES_TO_PLAY
+    auth_token = None
+    if len(sys.argv) > 1:
+        first_arg = sys.argv[1]
+        if first_arg == '--no-auth':
+            auth_token = AUTH_TOKEN
+        else:
+            battles_to_play = int(sys.argv[1])
+
+        if len(sys.argv) > 2:
+            second_arg = sys.argv[2]
+            if second_arg == '--no-auth':
+                auth_token = AUTH_TOKEN
+            else:
+                battles_to_play = int(sys.argv[2])
+
+    test_api_flow(battles_to_play, auth_token)

@@ -32,16 +32,12 @@ def send_payment(receiver_address, amount, note):
 
 
 BATTLES_TO_PLAY = 3
-
-# uncomment not to spend time on auth
-# AUTH_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwbGF5ZXJfaWQiOiJJR0w1SkE1T1dYU0lMTUJKT1ZDNzVEVFVIREhXMkFBVDdNNTVHVk9HV05SRjVNUUZDRlY0VUFFRExJIiwidGltZXN0YW1wIjoxNzExMzc0MDg4fQ.08dV1jrfi0a_fkuaqyZH-8y9WBetO5-CUtuIg5hZPrI'
-AUTH_TOKEN = None
+AUTH_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwbGF5ZXJfaWQiOiJJR0w1SkE1T1dYU0lMTUJKT1ZDNzVEVFVIREhXMkFBVDdNNTVHVk9HV05SRjVNUUZDRlY0VUFFRExJIiwidGltZXN0YW1wIjoxNzExMzc0MDg4fQ.08dV1jrfi0a_fkuaqyZH-8y9WBetO5-CUtuIg5hZPrI'
 
 
-def test_api_flow(battles_to_play: int):
+def test_api_flow(battles_to_play: int, auth_token: str | None):
     print(f'\nAuth + Play {battles_to_play} PvE Bet Battles!\n')
     print(f'Player address: {player_address}\n')
-    auth_token = AUTH_TOKEN
 
     if auth_token is None:
         response = requests.post(f"{base_url}/auth/verify", params={"algo_address": player_address})
@@ -61,7 +57,7 @@ def test_api_flow(battles_to_play: int):
         })
         auth_token = response.json()["access_token"]
 
-    print(f"Authentication token: {auth_token}")
+    print(f"Authentication token: {auth_token}\n")
 
     for i in range(battles_to_play):
         print(f"#{i + 1} BATTLE")
@@ -101,8 +97,22 @@ def test_api_flow(battles_to_play: int):
 if __name__ == "__main__":
     import sys
 
-    battles_to_play = BATTLES_TO_PLAY
-    if len(sys.argv) > 1:
-        battles_to_play = int(sys.argv[1])
+    # TODO: refactor arg parsing to use lib
 
-    test_api_flow(battles_to_play)
+    battles_to_play = BATTLES_TO_PLAY
+    auth_token = None
+    if len(sys.argv) > 1:
+        first_arg = sys.argv[1]
+        if first_arg == '--no-auth':
+            auth_token = AUTH_TOKEN
+        else:
+            battles_to_play = int(sys.argv[1])
+
+        if len(sys.argv) > 2:
+            second_arg = sys.argv[2]
+            if second_arg == '--no-auth':
+                auth_token = AUTH_TOKEN
+            else:
+                battles_to_play = int(sys.argv[2])
+
+    test_api_flow(battles_to_play, auth_token)

@@ -1,9 +1,10 @@
 from datetime import datetime
 
-from api import auth, db
-from api.blockchain import meta
-from api.metapunks import get_wallet_metapunks
-from api.model import Player
+from api.database import db
+from api.database.model.players import Player
+from api.process import auth
+from core.blockchain import meta
+from api.process.metapunks import get_wallet_metapunks
 from env import settings
 
 
