@@ -13,6 +13,7 @@ class RoundResult(str, Enum):
     WIN = 'win'
     LOSE = 'lose'
     DRAW = 'draw'
+    TIMEOUT = 'timeout'
 
     @property
     def earned_points(self) -> int:

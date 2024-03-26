@@ -19,7 +19,7 @@ from core.blockchain import TREASURY_ADDRESS
 from core.blockchain.meta import META_ASA_ID
 from core.classes import MetaError, ErrorCode
 from api.database.model.battles import Move
-from api.process.pve_battles import create_pve_battle, process_pve_round
+from api.process.pve_battles import create_pve_battle, process_pve_round, process_pve_timeout
 from api.process.metapunks import MetapunkInfo, get_wallet_metapunks
 from api.migration import migrate
 from core.util import entity_id_to_metabattle_id
@@ -29,7 +29,7 @@ from env import settings
 # TODO: create app in separate file
 app = FastAPI(
     title='MetaBattle API',
-    version='0.8.1',
+    version='0.8.2',
     debug=True
 )
 app.add_middleware(
@@ -283,6 +283,20 @@ class PlayerStats(BaseModel):
     pve_count: int
     pve_won: int
     meta_earned: float
+
+
+@app.post('/pve/timeout')
+@wrap_exceptions
+async def end_battle_because_of_timeout(player: Annotated[Player, Depends(get_player_by_token)]) -> PlayerInfo:
+    if player.current_pve_battle is None:
+        raise HTTPException(status_code=420, detail=f'No active PVE battle for {player.id}!')
+
+    pve_battle = db.pve_battles.get_by_primary_key(player.current_pve_battle.id)
+
+    logger.debug(f'PVE battle timeout for {player.id}, battle {player.current_pve_battle.id}.')
+
+    player = process_pve_timeout(pve_battle, player)
+    return player.to_info()
 
 
 @app.get('/pve/leaderboard', tags=['PVE'])

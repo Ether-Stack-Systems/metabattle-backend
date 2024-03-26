@@ -73,6 +73,19 @@ def record_player_pve(pve_battle: PveBattle, player: Player) -> Player:
     return player
 
 
+def process_pve_timeout(pve_battle: PveBattle, player: Player) -> Player:
+    battle_info = pve_battle.to_info()
+    pve_battle.end = PveEnd(
+        result=RoundResult.TIMEOUT,
+        score=battle_info.score,
+        pc_score=battle_info.pc_score,
+        meta_earned=None
+    )
+    db.pve_battles.update(pve_battle)
+    player = record_player_pve(pve_battle, player)
+    return player
+
+
 def process_pve_round(pve_battle: PveBattle, player: Player, move: Move) -> PveBattle:
     pc_move = choose_random_move()
 
