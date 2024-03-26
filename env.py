@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     pve_max_score: int = 2
 
     pve_bets_max_score: int = 3
-    pve_bets_max_bet_amount: float = 420
+    pve_bets_max_amount: float = 420
 
     pve_limit_period: timedelta = timedelta(days=1)
     pve_battles_limit: int = 50

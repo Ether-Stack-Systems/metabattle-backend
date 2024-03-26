@@ -3,7 +3,8 @@ from enum import Enum
 
 
 class ErrorCode(str, Enum):
-    BATTLE_STARTED = 'BATTLE_STARTED'
+    BATTLE_ALREADY_STARTED = 'BATTLE_ALREADY_STARTED'
+    ALREADY_IN_A_BATTLE = 'ALREADY_IN_A_BATTLE'
 
     TX_NOT_FOUND = 'TX_NOT_FOUND'
     INVALID_TX = 'INVALID_TX'
@@ -20,7 +21,3 @@ class ErrorCode(str, Enum):
 class MetaError(Exception):
     code: ErrorCode
     message: str | None = None
-
-
-class MetaExceptions:
-    BATTLE_STARTED = MetaError(ErrorCode.BATTLE_STARTED)
