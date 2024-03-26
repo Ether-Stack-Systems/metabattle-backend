@@ -284,6 +284,9 @@ async def get_pve_leaderboard(max_count: int | None = None) -> list[PlayerStats]
 @app.get('/player/', tags=['Player'])
 @wrap_exceptions
 async def get_player_by_auth_token(player: Annotated[Player, Depends(get_player_by_token)]) -> PlayerInfo:
+    # TODO: remove, just for test
+    if player.id == '2SYIMBQYNMQBA2D2I25ODDY6W546LQNXBLTYZIHMTQ2QXPB3LZVAZ5PLGI':
+        player.pve_delay_seconds = 420
     return player.to_info()
 
 
