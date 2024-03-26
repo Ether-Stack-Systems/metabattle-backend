@@ -9,7 +9,7 @@ from jose import jwt
 from api import db
 from api.blockchain import nfdomains
 from api.blockchain.base import get_payment_info_with_wait
-from api.db import Player, AuthVerification
+from api.model import AuthVerification, Player
 from api.util import get_uuid
 from env import settings
 

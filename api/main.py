@@ -338,7 +338,7 @@ async def get_any_entities_by_dict_query(
         params: DbGetParams
 ) -> list[dict]:
     check_admin_password(password)
-    collection = db.get_collection(params.collection_name)
+    collection = db.get_collection_by_name(params.collection_name)
     if collection is None:
         raise HTTPException(status_code=404, detail=f'No such collection: {params.collection_name}!')
     entities = collection.get_many(**params.query)
@@ -362,7 +362,7 @@ async def get_entity_count(
         params: DbCountParams
 ) -> dict:
     check_admin_password(password)
-    collection = db.get_collection(params.collection_name)
+    collection = db.get_collection_by_name(params.collection_name)
     if collection is None:
         raise HTTPException(status_code=404, detail=f'No such collection: {params.collection_name}!')
 

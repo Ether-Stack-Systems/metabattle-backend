@@ -11,6 +11,8 @@ algod_client = algod.AlgodClient("", algod_address)
 LOCAL_API_URL = "http://localhost:5228"
 SERVER_API_URL = "https://api.metabattle.app"
 
+BATTLES_TO_PLAY = 3
+
 base_url = LOCAL_API_URL
 
 # TEST acc
@@ -18,7 +20,9 @@ player_mnemonic = "come neither teach balance situate dragon between absent mule
 
 player_private_key = mnemonic.to_private_key(player_mnemonic)
 player_address = account.address_from_private_key(player_private_key)
-print(f"Player address: {player_address}\n")
+
+print(f'Auth + {BATTLES_TO_PLAY} PvE Battles\n\n')
+print(f"Player address: {player_address}\n\n")
 
 # Get verification code
 response = requests.post(f"{base_url}/auth/verify", params={"algo_address": player_address})
@@ -41,7 +45,6 @@ response = requests.post(f"{base_url}/auth/token", params={
 auth_token = response.json()["access_token"]
 print(f"\nAuth token: {auth_token}")
 
-BATTLES_TO_PLAY = 3
 battles_played = 0
 start_time = datetime.now()
 print(f"\nStarting {BATTLES_TO_PLAY} PVE battles, time = {start_time}", "\n")

@@ -37,6 +37,8 @@ AUTH_TOKEN = None
 
 
 def test_api_flow():
+    print(f'Auth + {BATTLES_TO_PLAY} PvE Bet Battles\n\n')
+    print(f'Player address: {player_address}\n\n')
     auth_token = AUTH_TOKEN
 
     if auth_token is None:

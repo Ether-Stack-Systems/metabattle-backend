@@ -77,15 +77,3 @@ class Player(BaseEntity['Player']):
             current_pve_battle=self.current_pve_battle,
             pve_delay_seconds=self.pve_delay_seconds
         )
-
-
-@dataclass_json
-@dataclass
-class MetapunkBattle(BaseEntity['MetapunkBattle']):
-    player_id: str
-    metapunk_id: int
-    battle_id: str
-
-    created: datetime = field(default_factory=datetime.now)
-    updated: datetime = field(default_factory=datetime.now)
-    id: str = field(default_factory=get_uuid)
