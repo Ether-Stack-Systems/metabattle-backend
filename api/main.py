@@ -12,13 +12,14 @@ from starlette.middleware.cors import CORSMiddleware
 
 from api.database import db
 from api.database.model.players import Player, PlayerInfo
+from api.database.model.pve_battles import PveBattleInfo
 from api.process import players, rewards, auth
 from api.background import start_bg_tasks
 from core.blockchain import TREASURY_ADDRESS
 from core.blockchain.meta import META_ASA_ID
 from core.classes import MetaError, MetaExceptions
-from api.database.model.battles import Move, PveBattleInfo
-from api.game.pve import create_pve_battle, process_pve_round
+from api.database.model.battles import Move
+from api.process.pve_battles import create_pve_battle, process_pve_round
 from api.process.metapunks import MetapunkInfo, get_wallet_metapunks
 from api.migration import migrate
 from core.util import entity_id_to_metabattle_id
@@ -28,7 +29,7 @@ from env import settings
 # TODO: create app in separate file
 app = FastAPI(
     title='MetaBattle API',
-    version='0.8.0',
+    version='0.8.1',
     debug=True
 )
 app.add_middleware(

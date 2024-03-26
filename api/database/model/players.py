@@ -3,7 +3,7 @@ from datetime import datetime
 
 from dataclasses_json import dataclass_json
 
-from api.database.model.battles import PveBattleInfo
+from api.database.model.pve_battles import PveBattleInfo
 from core.classes.db import BaseEntity
 
 

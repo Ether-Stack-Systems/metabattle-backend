@@ -1,8 +1,9 @@
 import logging
 
 from api.database import db
-from api.database.model.battles import PveBattle, PveRound, PveEnd, RoundResult, Move
+from api.database.model.battles import RoundResult, Move
 from api.database.model.players import Player
+from api.database.model.pve_battles import PveBattle, PveRound, PveEnd
 from api.database.model.rewards import MetaBet
 from api.process import rewards
 from api.process.battles import choose_random_move, get_round_result, get_round_score
