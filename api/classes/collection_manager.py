@@ -13,18 +13,18 @@ EntityT = TypeVar('EntityT', bound='BaseEntity')
 
 
 @dataclass
-class DbManager(Generic[EntityT]):
+class CollectionManager(Generic[EntityT]):
     name: str
     elem_type: Type[EntityT]
-    collection: Collection
+    mongodb_collection: Collection
 
     def create(self, item: EntityT) -> EntityT:
-        self.collection.insert_one(item.to_dict())
+        self.mongodb_collection.insert_one(item.to_dict())
         return item
 
     def create_many(self, items: list[EntityT]) -> list[EntityT]:
         item_dicts = [i.to_dict() for i in items]
-        self.collection.insert_many(item_dicts)
+        self.mongodb_collection.insert_many(item_dicts)
         return items
 
     def create_with(self, **kwargs) -> EntityT:
@@ -32,7 +32,7 @@ class DbManager(Generic[EntityT]):
         return self.create(item)
 
     def get_one(self, **kwargs) -> EntityT | None:
-        res = self.collection.find_one(kwargs)
+        res = self.mongodb_collection.find_one(kwargs)
         if res is None:
             return None
         return self.item_from_dict(dict(res))
@@ -56,7 +56,7 @@ class DbManager(Generic[EntityT]):
         return res
 
     def get_many(self, **kwargs) -> list[EntityT]:
-        items = self.collection.find(kwargs)
+        items = self.mongodb_collection.find(kwargs)
         return [self.item_from_dict(i) for i in items]
 
     def get_by_array(self, field_name: str, values: list[Any]) -> list[EntityT]:
@@ -68,14 +68,14 @@ class DbManager(Generic[EntityT]):
     def update(self, item: EntityT) -> EntityT:
         item.updated = datetime.now()
         item_dict = item.to_dict()
-        self.collection.update_one(
+        self.mongodb_collection.update_one(
             {self.primary_key_name: item.primary_key}, {'$set': item_dict}
         )
         return item
 
     def update_with(self, item: EntityT, **kwargs) -> EntityT:
         kwargs['updated'] = datetime.now()
-        self.collection.update_one(
+        self.mongodb_collection.update_one(
             {self.primary_key_name: item.primary_key}, {'$set': kwargs}
         )
         item_dict = item.to_dict()
@@ -83,17 +83,17 @@ class DbManager(Generic[EntityT]):
         return self.item_from_dict(item_dict)
 
     def remove(self, item: EntityT) -> bool:
-        res = self.collection.delete_one(
+        res = self.mongodb_collection.delete_one(
             {self.primary_key_name: item.primary_key}
         )
         return res.deleted_count > 0
 
     def remove_by(self, **kwargs) -> int:
-        res = self.collection.delete_many(kwargs)
+        res = self.mongodb_collection.delete_many(kwargs)
         return res.deleted_count
 
     def count(self, **kwargs) -> int:
-        return self.collection.count_documents(kwargs)
+        return self.mongodb_collection.count_documents(kwargs)
 
     def exists(self, **kwargs) -> bool:
         return self.count(**kwargs) > 0
@@ -106,7 +106,7 @@ class DbManager(Generic[EntityT]):
         return self.elem_type.primary_key_name()
 
     @classmethod
-    def create_for_type(cls, elem_type: Type[EntityT], mongodb_database: Database) -> 'DbManager[EntityT]':
+    def create_for_type(cls, elem_type: Type[EntityT], mongodb_database: Database) -> 'CollectionManager[EntityT]':
         name = f'{elem_type.type_name_snake_case()}s'
         collection = mongodb_database[name]
         return cls(name, elem_type, collection)

@@ -32,12 +32,14 @@ def send_payment(receiver_address, amount, note):
 
 
 BATTLES_TO_PLAY = 3
+
+# uncomment not to spend time on auth
 # AUTH_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwbGF5ZXJfaWQiOiJJR0w1SkE1T1dYU0lMTUJKT1ZDNzVEVFVIREhXMkFBVDdNNTVHVk9HV05SRjVNUUZDRlY0VUFFRExJIiwidGltZXN0YW1wIjoxNzExMzc0MDg4fQ.08dV1jrfi0a_fkuaqyZH-8y9WBetO5-CUtuIg5hZPrI'
 AUTH_TOKEN = None
 
 
-def test_api_flow():
-    print(f'Auth + {BATTLES_TO_PLAY} PvE Bet Battles\n\n')
+def test_api_flow(battles_to_play: int):
+    print(f'Auth + Play {battles_to_play} PvE Bet Battles!\n\n')
     print(f'Player address: {player_address}\n\n')
     auth_token = AUTH_TOKEN
 
@@ -67,7 +69,7 @@ def test_api_flow():
 
     print(f"Authentication token: {auth_token}", "\n")
 
-    for i in range(BATTLES_TO_PLAY):
+    for i in range(battles_to_play):
         print(f"\n#{i + 1} BATTLE")
         amount = i + 1
         response = requests.post(f"{base_url}/pve/bet/create?auth_token={auth_token}&amount={amount}")
@@ -100,4 +102,11 @@ def test_api_flow():
                 break
 
 
-test_api_flow()
+if __name__ == "__main__":
+    import sys
+
+    battles_to_play = BATTLES_TO_PLAY
+    if len(sys.argv) > 1:
+        battles_to_play = int(sys.argv[1])
+
+    test_api_flow(battles_to_play)

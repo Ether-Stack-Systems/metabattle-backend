@@ -21,69 +21,81 @@ player_mnemonic = "come neither teach balance situate dragon between absent mule
 player_private_key = mnemonic.to_private_key(player_mnemonic)
 player_address = account.address_from_private_key(player_private_key)
 
-print(f'Auth + {BATTLES_TO_PLAY} PvE Battles\n\n')
-print(f"Player address: {player_address}\n\n")
 
-# Get verification code
-response = requests.post(f"{base_url}/auth/verify", params={"algo_address": player_address})
-verification_code = response.json()["verification_code"]
-print(f"Verification code: {verification_code}")
+def test_api_flow(battles_to_play: int):
+    print(f'Auth + Play {battles_to_play} PvE Battles!\n\n')
+    print(f"Player address: {player_address}\n\n")
 
-# Build and sign verification transaction
-params = algod_client.suggested_params()
-note = f"{verification_code}"
-unsigned_txn = transaction.PaymentTxn(player_address, params, player_address, 0, None, note)
-signed_txn = unsigned_txn.sign(player_private_key)
-verification_txid = algod_client.send_transaction(signed_txn)
-print(f"Verification transaction sent with txid: {verification_txid}")
+    # Get verification code
+    response = requests.post(f"{base_url}/auth/verify", params={"algo_address": player_address})
+    verification_code = response.json()["verification_code"]
+    print(f"Verification code: {verification_code}")
 
-# Get authentication token
-response = requests.post(f"{base_url}/auth/token", params={
-    "algo_address": player_address,
-    "verification_txid": verification_txid
-})
-auth_token = response.json()["access_token"]
-print(f"\nAuth token: {auth_token}")
+    # Build and sign verification transaction
+    params = algod_client.suggested_params()
+    note = f"{verification_code}"
+    unsigned_txn = transaction.PaymentTxn(player_address, params, player_address, 0, None, note)
+    signed_txn = unsigned_txn.sign(player_private_key)
+    verification_txid = algod_client.send_transaction(signed_txn)
+    print(f"Verification transaction sent with txid: {verification_txid}")
 
-battles_played = 0
-start_time = datetime.now()
-print(f"\nStarting {BATTLES_TO_PLAY} PVE battles, time = {start_time}", "\n")
+    # Get authentication token
+    response = requests.post(f"{base_url}/auth/token", params={
+        "algo_address": player_address,
+        "verification_txid": verification_txid
+    })
+    auth_token = response.json()["access_token"]
+    print(f"\nAuth token: {auth_token}")
 
-try:
-    for i in range(BATTLES_TO_PLAY):
-        # Start a new PVE battle
-        response = requests.post(f"{base_url}/pve/start", params={"auth_token": auth_token})
+    battles_played = 0
+    start_time = datetime.now()
+    print(f"\nStarting {battles_to_play} PVE battles, time = {start_time}", "\n")
 
-        if response.status_code == 420:
-            print(f"Error starting PVE #{i}:\n{response.json()}, {response}, {response.text}")
-            break
+    try:
+        for i in range(battles_to_play):
+            # Start a new PVE battle
+            response = requests.post(f"{base_url}/pve/start", params={"auth_token": auth_token})
 
-        battle_info = response.json()
-        print(f"PVE battle #{i + 1}:\n{battle_info}\n")
-        battle_id = battle_info["id"]
-
-        while True:
-            move = "rock"  # Example move
-
-            # Send the move to the API
-            response = requests.post(f"{base_url}/pve/round", params={
-                "auth_token": auth_token,
-                "battle_id": battle_id,
-                "move": move
-            })
-            battle_state = response.json()
-            last_round = battle_state['rounds'][-1]
-            print(f"Round played. Me {last_round['score']} — {last_round['pc_score']} PC")
-
-            if battle_state.get("end") is not None:
-                # Battle has ended
-                result = battle_state["end"]["result"]
-                meta_earned = battle_state["end"]["meta_earned"]
-                battles_played += 1
-                print(f"\nBattle ended. Result: {result}, META earned: {meta_earned}", "\n\n")
+            if response.status_code == 420:
+                print(f"Error starting PVE #{i}:\n{response.json()}, {response}, {response.text}")
                 break
-except Exception as e:
-    print(f'Error: {e}')
 
-end_time = datetime.now()
-print(f"Finished {battles_played} PVE battles, time = {end_time}, elapsed = {end_time - start_time}", "\n")
+            battle_info = response.json()
+            print(f"PVE battle #{i + 1}:\n{battle_info}\n")
+            battle_id = battle_info["id"]
+
+            while True:
+                move = "rock"  # Example move
+
+                # Send the move to the API
+                response = requests.post(f"{base_url}/pve/round", params={
+                    "auth_token": auth_token,
+                    "battle_id": battle_id,
+                    "move": move
+                })
+                battle_state = response.json()
+                last_round = battle_state['rounds'][-1]
+                print(f"Round played. Me {last_round['score']} — {last_round['pc_score']} PC")
+
+                if battle_state.get("end") is not None:
+                    # Battle has ended
+                    result = battle_state["end"]["result"]
+                    meta_earned = battle_state["end"]["meta_earned"]
+                    battles_played += 1
+                    print(f"\nBattle ended. Result: {result}, META earned: {meta_earned}", "\n\n")
+                    break
+    except Exception as e:
+        print(f'Error: {e}')
+
+    end_time = datetime.now()
+    print(f"Finished {battles_played} PVE battles, time = {end_time}, elapsed = {end_time - start_time}", "\n")
+
+
+if __name__ == "__main__":
+    import sys
+
+    battles_to_play = BATTLES_TO_PLAY
+    if len(sys.argv) > 1:
+        battles_to_play = int(sys.argv[1])
+
+    test_api_flow(battles_to_play)

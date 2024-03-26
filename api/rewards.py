@@ -11,7 +11,7 @@ from env import settings
 logger = logging.getLogger(__name__)
 
 
-def pay_meta_reward(player: Player, meta_reward: MetaReward) -> MetaReward:
+def pay_meta_reward(player: Player, meta_reward: MetaReward, wait_rounds: int | None = None) -> MetaReward:
     if not player.meta_opted_in:
         logger.error(f'Not opted in for META, cannot pay META to {player.id}')
         return meta_reward
@@ -21,7 +21,7 @@ def pay_meta_reward(player: Player, meta_reward: MetaReward) -> MetaReward:
             player.id,
             meta_reward.amount,
             note=f'GODLIKE DANCE, {player.show_name}!',
-            wait_rounds=settings.tx_wait_rounds
+            wait_rounds=wait_rounds
         )
         meta_reward.txid = txid
         db.meta_rewards.update(meta_reward)
@@ -125,7 +125,7 @@ async def resend_failed_rewards(pending_rewards: list[MetaReward]) -> dict:
             player = players.get_updated(reward.player_id)
             player_by_id[player.id] = player
 
-        sent_reward = pay_meta_reward(player, reward)
+        sent_reward = pay_meta_reward(player, reward, wait_rounds=settings.tx_wait_rounds)
         if sent_reward.txid is not None:
             successful_rewards.append(sent_reward)
         else:
