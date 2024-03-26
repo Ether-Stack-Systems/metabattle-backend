@@ -124,7 +124,7 @@ async def resend_failed_rewards(pending_rewards: list[MetaReward]) -> dict:
     for reward in pending_rewards:
         player = player_by_id.get(reward.player_id)
         if player is None:
-            player = process.players.get_updated(reward.player_id)
+            player = process.players.get_updated_by_id(reward.player_id)
             player_by_id[player.id] = player
 
         sent_reward = pay_meta_reward(player, reward, wait_rounds=settings.tx_wait_rounds)

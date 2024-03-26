@@ -45,7 +45,7 @@ def update_player(player: Player) -> Player:
     return player
 
 
-def get_updated(player_id: str) -> Player:
+def get_updated_by_id(player_id: str) -> Player:
     player = db.players.get_by_primary_key(player_id)
     return update_player(player)
 

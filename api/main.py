@@ -283,10 +283,19 @@ async def get_pve_leaderboard(max_count: int | None = None) -> list[PlayerStats]
 
 @app.get('/player/', tags=['Player'])
 @wrap_exceptions
-async def get_player_by_auth_token(player: Annotated[Player, Depends(get_player_by_token)]) -> PlayerInfo:
+async def get_player_by_auth_token_or_wallet(auth_token: str | None = None, player_id: str | None = None) -> PlayerInfo:
+    if auth_token is None and player_id is None:
+        raise HTTPException(status_code=400, detail='Either auth_token or player_id must be provided!')
+
+    if auth_token is not None:
+        player = players.get_updated_from_token(auth_token)
+    else:
+        player = players.get_updated_by_id(player_id)
+
     # TODO: remove, just for test
     if player.id == '2SYIMBQYNMQBA2D2I25ODDY6W546LQNXBLTYZIHMTQ2QXPB3LZVAZ5PLGI':
         player.pve_delay_seconds = 420
+
     return player.to_info()
 
 
