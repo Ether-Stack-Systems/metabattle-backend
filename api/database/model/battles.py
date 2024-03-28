@@ -23,6 +23,7 @@ class RoundResult(str, Enum):
 class BattleResult(str, Enum):
     WIN = 'win'
     LOSE = 'lose'
+    TIMEOUT = 'timeout'
 
 
 ALL_MOVES = list(Move)
