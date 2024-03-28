@@ -31,8 +31,7 @@ def update_player(player: Player) -> Player:
     if not player.meta_opted_in:
         player.meta_opted_in = meta.is_opted_in(player.id)
 
-    metapunk_infos = get_wallet_metapunks(player.id)
-    player.metapunk_ids = [metapunk_info.asa_id for metapunk_info in metapunk_infos]
+    player.metapunks = get_wallet_metapunks(player.id)
 
     today_id = datetime.now().date().day
     if player.day_id != today_id:

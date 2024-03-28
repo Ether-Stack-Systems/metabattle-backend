@@ -92,7 +92,7 @@ def calculate_meta_prize_amount(player: Player, meta_bet: MetaBet | None = None)
     if meta_bet is not None:
         # TODO: take fees here
         return meta_bet.amount * 2
-    metapunks_multiplier = 3 if len(player.metapunk_ids) > 0 else 1
+    metapunks_multiplier = 3 if len(player.metapunks) > 0 else 1
     return settings.pve_meta_reward_amount * metapunks_multiplier
 
 

@@ -65,20 +65,19 @@ def test_api_flow(base_url: str, battles_to_play: int, auth_token: str | None):
         result = response.json()["result"]
         print(result)
         pay_tx_info = result["pay_tx"]
-        battle_id = result["battle_id"]
         print(f"\nMETA bet pay tx:\n{pay_tx_info}\n")
 
         pay_txid = send_payment(pay_tx_info["receiver_address"], pay_tx_info["amount_micros"], pay_tx_info["note"])
 
         # TODO: case where no verify was called but still battle start called
 
-        _ = requests.post(f"{base_url}/pve/bet/verify?auth_token={auth_token}&battle_id={battle_id}&amount={amount}&pay_txid={pay_txid}")
+        _ = requests.post(f"{base_url}/pve/bet/verify?auth_token={auth_token}&amount={amount}&pay_txid={pay_txid}")
         print("\nMETA bet verified. Battle started.", "\n")
 
         while True:
             move = "rock"
 
-            response = requests.post(f"{base_url}/pve/round?auth_token={auth_token}&battle_id={battle_id}&move={move}")
+            response = requests.post(f"{base_url}/pve/round?auth_token={auth_token}&move={move}")
             battle_state = response.json()
 
             last_round = battle_state['rounds'][-1]

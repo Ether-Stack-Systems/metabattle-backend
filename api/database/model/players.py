@@ -4,6 +4,7 @@ from datetime import datetime
 from dataclasses_json import dataclass_json
 
 from api.database.model.pve_battles import PveBattleInfo
+from api.process.metapunks import MetapunkInfo
 from core.classes.db import BaseEntity
 
 
@@ -14,7 +15,7 @@ class PlayerInfo:
     meta_opted_in: bool
     pve_count: int
     pve_won: int
-    metapunk_ids: list[int] = field(default_factory=list)
+    metapunks: list[MetapunkInfo] = field(default_factory=list)
     name: str | None = None
     delay_before_next_pve_seconds: int | None = None
     current_pve_battle: PveBattleInfo | None = None
@@ -27,7 +28,7 @@ class Player(BaseEntity['Player']):
     id: str
     name: str | None = None
     meta_opted_in: bool = False
-    metapunk_ids: list[int] = field(default_factory=list)
+    metapunks: list[MetapunkInfo] = field(default_factory=list)
 
     auth_token: str | None = None
     current_pve_battle: PveBattleInfo | None = None
@@ -54,7 +55,7 @@ class Player(BaseEntity['Player']):
             meta_opted_in=self.meta_opted_in,
             pve_count=self.pve_count,
             pve_won=self.pve_won,
-            metapunk_ids=self.metapunk_ids,
+            metapunks=self.metapunks,
             delay_before_next_pve_seconds=self.pve_delay_seconds,
             current_pve_battle=self.current_pve_battle,
             pve_delay_seconds=self.pve_delay_seconds

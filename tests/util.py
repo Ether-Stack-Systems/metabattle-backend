@@ -1,18 +1,17 @@
 import argparse
 from dataclasses import dataclass
-from enum import Enum
 
 
 LOCAL_AUTH_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwbGF5ZXJfaWQiOiJJR0w1SkE1T1dYU0lMTUJKT1ZDNzVEVFVIREhXMkFBVDdNNTVHVk9HV05SRjVNUUZDRlY0VUFFRExJIiwidGltZXN0YW1wIjoxNzExMzc0MDg4fQ.08dV1jrfi0a_fkuaqyZH-8y9WBetO5-CUtuIg5hZPrI'
 
 
-class ServerName(str, Enum):
+class ServerName:
     LOCAL = 'local'
     PROD = 'prod'
     DEV = 'dev'
 
 
-def server_url_by_name(server_name: ServerName) -> str:
+def server_url_by_name(server_name: str) -> str:
     if server_name == ServerName.LOCAL:
         return 'http://localhost:5228'
     elif server_name == ServerName.DEV:

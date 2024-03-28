@@ -243,7 +243,6 @@ async def place_pve_bet_and_create_battle(
 @wrap_exceptions
 async def verify_pve_bet_and_start_battle(
         player: Annotated[Player, Depends(get_player_by_token)],
-        battle_id: str,
         amount: float,
         pay_txid: str
 ) -> MetaResponse[PveBattleInfo]:
@@ -254,16 +253,22 @@ async def verify_pve_bet_and_start_battle(
                 message=f'Max bet is {settings.pve_bets_max_amount} $META!'
             )
 
+        if player.current_pve_battle is None:
+            raise MetaError(
+                code=ErrorCode.NOT_IN_A_BATTLE,
+                message=f'Player {player.id} is not in a battle!'
+            )
+
         # throws exception if not found
-        pve_battle = db.pve_battles.get_by_primary_key(battle_id)
+        pve_battle = db.pve_battles.get_by_primary_key(player.current_pve_battle.id)
 
         if pve_battle.has_started():
             raise MetaError(
                 code=ErrorCode.BATTLE_ALREADY_STARTED,
-                message=f'Battle {battle_id} is already started!'
+                message=f'Battle {player.current_pve_battle.id} is already started!'
             )
 
-        logger.debug(f'Verifying PVE bet for {player.id}, battle_id = {battle_id}, amount = {amount}.')
+        logger.debug(f'Verifying PVE bet for {player.id}, battle_id = {player.current_pve_battle.id}, amount = {amount}.')
 
         meta_bet = rewards.verify_bet(player, amount, pay_txid)
         pve_battle.meta_bet = meta_bet.to_info()
