@@ -64,7 +64,7 @@ def test_api_flow(base_url: str, battles_to_play: int, auth_token: str | None):
         response = requests.post(f"{base_url}/pve/bet/create?auth_token={auth_token}&amount={amount}")
         result = response.json()["result"]
         print(result)
-        pay_tx_info = result["pay_tx"]
+        pay_tx_info = result["tx_data"]
         print(f"\nMETA bet pay tx:\n{pay_tx_info}\n")
 
         pay_txid = send_payment(pay_tx_info["receiver_address"], pay_tx_info["amount_micros"], pay_tx_info["note"])

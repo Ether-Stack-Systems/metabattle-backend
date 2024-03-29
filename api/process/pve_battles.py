@@ -14,19 +14,19 @@ logger = logging.getLogger(__name__)
 
 
 def create_pve_battle(player: Player, max_score: int = 1, meta_bet: MetaBet | None = None) -> PveBattle:
-    pve = PveBattle(
+    pve_battle = PveBattle(
         player_id=player.id,
         max_score=max_score,
         meta_prize_amount=calculate_meta_prize_amount(player, meta_bet),
-        meta_bet=meta_bet.to_info() if meta_bet is not None else None
+        meta_bet_info=meta_bet.to_info() if meta_bet is not None else None
     )
-    db.pve_battles.create(pve)
-    player.current_pve_battle = pve.to_info()
+    db.pve_battles.create(pve_battle)
+    player.current_pve_battle = pve_battle.to_info()
     db.players.update(player)
     if meta_bet is not None:
-        meta_bet.battle_id = pve.id
+        meta_bet.battle_id = pve_battle.id
         db.meta_bets.update(meta_bet)
-    return pve
+    return pve_battle
 
 
 def update_pve_battle(pve_battle: PveBattle, pve_round: PveRound) -> PveBattle:

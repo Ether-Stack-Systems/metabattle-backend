@@ -34,7 +34,7 @@ class PveBattleInfo:
     id: str
     max_score: int
     meta_prize_amount: float
-    meta_bet: MetaBetInfo | None = None
+    meta_bet_info: MetaBetInfo | None = None
     score: int = 0
     pc_score: int = 0
     rounds: list[PveRound] = field(default_factory=list)
@@ -47,7 +47,7 @@ class PveBattle(BaseEntity['PveBattle']):
     player_id: str
     max_score: int
     meta_prize_amount: float
-    meta_bet: MetaBetInfo | None = None
+    meta_bet_info: MetaBetInfo | None = None
 
     rounds: list[PveRound] = field(default_factory=list)
     end: PveEnd | None = None
@@ -58,7 +58,7 @@ class PveBattle(BaseEntity['PveBattle']):
 
     @property
     def meta_bet_id(self) -> str | None:
-        return self.meta_bet.id if self.meta_bet is not None else None
+        return self.meta_bet_info.id if self.meta_bet_info is not None else None
 
     def has_started(self) -> bool:
         return len(self.rounds) > 0
@@ -78,7 +78,7 @@ class PveBattle(BaseEntity['PveBattle']):
             id=self.id,
             max_score=self.max_score,
             meta_prize_amount=self.meta_prize_amount,
-            meta_bet=self.meta_bet,
+            meta_bet_info=self.meta_bet_info,
             score=score,
             pc_score=pc_score,
             rounds=self.rounds,

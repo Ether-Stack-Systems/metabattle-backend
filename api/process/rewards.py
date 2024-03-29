@@ -3,10 +3,11 @@ import logging
 from api import process
 from api.database import db
 from api.database.model.players import Player
-from api.database.model.rewards import MetaReward, MetaBet
+from api.database.model.rewards import MetaReward, MetaBet, TxData
 from core.blockchain import TREASURY_ADDRESS, meta
+from core.blockchain.meta import META_ASA_ID
 from core.classes import MetaError, ErrorCode
-from core.util import entity_id_from_metabattle_id
+from core.util import entity_id_from_metabattle_id, entity_id_to_metabattle_id, get_uuid
 from env import settings
 
 
@@ -56,10 +57,19 @@ def pay_meta(player: Player, battle_id: str, amount: float, bet_id: str | None =
 
 def create_bet(player: Player, amount: float, battle_id: str | None = None) -> MetaBet:
     logger.debug(f'Creating bet for {player.id} with {amount} META')
+    # TODO: refactor — create without id exposed
+    meta_bet_id = get_uuid()
+    tx_data = TxData(
+        amount_micros=meta.amount_to_micros(amount),
+        asa_id=META_ASA_ID,
+        receiver_address=TREASURY_ADDRESS,
+        note=entity_id_to_metabattle_id('meta_bets', meta_bet_id)
+    )
     meta_bet = MetaBet(
+        id=meta_bet_id,
         player_id=player.id,
         amount=amount,
-        amount_micros=meta.amount_to_micros(amount),
+        tx_data=tx_data,
         battle_id=battle_id
     )
     db.meta_bets.create(meta_bet)
@@ -75,6 +85,7 @@ def verify_bet(player: Player, amount: float, txid: str) -> MetaBet:
             message=f'Transaction {txid} already recorded {recorded_bets_cnt} times'
         )
 
+    # TODO: refactor to use data from bet itself
     tx_info = meta.verify_transfer(
         sender=player.id,
         receiver=TREASURY_ADDRESS,
@@ -83,7 +94,7 @@ def verify_bet(player: Player, amount: float, txid: str) -> MetaBet:
     )
     meta_bet_id = entity_id_from_metabattle_id(tx_info.note)
     meta_bet = db.meta_bets.get_by_primary_key(meta_bet_id)
-    meta_bet.pay_txid = txid
+    meta_bet.txid = txid
     db.meta_bets.update(meta_bet)
     return meta_bet
 

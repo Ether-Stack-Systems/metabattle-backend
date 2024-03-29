@@ -23,11 +23,20 @@ class MetaReward(BaseEntity['MetaReward']):
 
 @dataclass_json
 @dataclass
+class TxData:
+    amount_micros: int
+    asa_id: int
+    receiver_address: str
+    note: str | None = None
+
+
+@dataclass_json
+@dataclass
 class MetaBetInfo:
     id: str
-    amount_micros: int
     amount: float
-    pay_txid: str | None = None
+    tx_data: TxData
+    txid: str | None = None
 
 
 @dataclass_json
@@ -35,9 +44,9 @@ class MetaBetInfo:
 class MetaBet(BaseEntity['MetaBet']):
     player_id: str
     amount: float
-    amount_micros: int
-    pay_txid: str | None = None
+    tx_data: TxData
     battle_id: str | None = None
+    txid: str | None = None
 
     created: datetime = field(default_factory=datetime.now)
     updated: datetime = field(default_factory=datetime.now)
@@ -46,7 +55,7 @@ class MetaBet(BaseEntity['MetaBet']):
     def to_info(self) -> MetaBetInfo:
         return MetaBetInfo(
             id=self.id,
-            amount_micros=self.amount_micros,
             amount=self.amount,
-            pay_txid=self.pay_txid
+            tx_data=self.tx_data,
+            txid=self.txid
         )

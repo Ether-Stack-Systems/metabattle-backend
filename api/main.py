@@ -13,15 +13,13 @@ from starlette.middleware.cors import CORSMiddleware
 from api.database import db
 from api.database.model.players import Player, PlayerInfo
 from api.database.model.pve_battles import PveBattleInfo
+from api.database.model.rewards import MetaBetInfo
 from api.process import players, rewards, auth
 from api.background import start_bg_tasks
-from core.blockchain import TREASURY_ADDRESS
-from core.blockchain.meta import META_ASA_ID
 from core.classes import MetaError, ErrorCode
 from api.database.model.battles import Move
 from api.process.pve_battles import create_pve_battle, process_pve_round, process_pve_timeout
 from api.migration import migrate
-from core.util import entity_id_to_metabattle_id
 from env import settings
 
 
@@ -178,7 +176,7 @@ async def process_pve_battle_round(
         raise HTTPException(status_code=420, detail=f'No active PVE battle for {player.id}!')
 
     pve_battle = db.pve_battles.get_by_primary_key(player.current_pve_battle.id)
-    if pve_battle.meta_bet is not None and pve_battle.meta_bet.pay_txid is None:
+    if pve_battle.meta_bet_info is not None and pve_battle.meta_bet_info.txid is None:
         raise HTTPException(status_code=420, detail=f'PVE bet is not verified yet!')
 
     logger.debug(f'PVE round for user {player.id}, battle {player.current_pve_battle.id}, player_move = {move}.')
@@ -187,24 +185,12 @@ async def process_pve_battle_round(
     return pve_battle.to_info()
 
 
-class TxData(BaseModel):
-    amount_micros: int
-    asa_id: int
-    receiver_address: str
-    note: str
-
-
-class PveBetInfo(BaseModel):
-    battle_id: str
-    pay_tx: TxData
-
-
 @app.post('/pve/bet/create', tags=['PVE'])
 @wrap_exceptions
 async def place_pve_bet_and_create_battle(
         player: Annotated[Player, Depends(get_player_by_token)],
         amount: float
-) -> MetaResponse[PveBetInfo]:
+) -> MetaResponse[MetaBetInfo]:
     try:
         if player.current_pve_battle is not None:
             raise MetaError(
@@ -220,19 +206,9 @@ async def place_pve_bet_and_create_battle(
 
         logger.debug(f'New PVE bet from {player.id}, amount = {amount}.')
 
-        # TODO: method for bet pve create
         meta_bet = rewards.create_bet(player, amount)
         pve_battle = create_pve_battle(player=player, max_score=settings.pve_bets_max_score, meta_bet=meta_bet)
-        bet_info = PveBetInfo(
-            battle_id=pve_battle.id,
-            pay_tx=TxData(
-                amount_micros=meta_bet.amount_micros,
-                asa_id=META_ASA_ID,
-                receiver_address=TREASURY_ADDRESS,
-                note=f'{entity_id_to_metabattle_id("bet", meta_bet.id)}'
-            )
-        )
-        return response(result=bet_info)
+        return response(result=pve_battle.meta_bet_info)
     except MetaError as e:
         return response(error=e)
     except Exception:
@@ -271,7 +247,7 @@ async def verify_pve_bet_and_start_battle(
         logger.debug(f'Verifying PVE bet for {player.id}, battle_id = {player.current_pve_battle.id}, amount = {amount}.')
 
         meta_bet = rewards.verify_bet(player, amount, pay_txid)
-        pve_battle.meta_bet = meta_bet.to_info()
+        pve_battle.meta_bet_info = meta_bet.to_info()
         db.pve_battles.update(pve_battle)
 
         return response(pve_battle.to_info())
