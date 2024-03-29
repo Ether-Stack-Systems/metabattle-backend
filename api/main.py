@@ -247,8 +247,12 @@ async def verify_pve_bet_and_start_battle(
         logger.debug(f'Verifying PVE bet for {player.id}, battle_id = {player.current_pve_battle.id}, amount = {amount}.')
 
         meta_bet = rewards.verify_bet(player, amount, pay_txid)
+
         pve_battle.meta_bet_info = meta_bet.to_info()
         db.pve_battles.update(pve_battle)
+
+        player.current_pve_battle = pve_battle.to_info()
+        db.players.update(player)
 
         return response(pve_battle.to_info())
     except MetaError as e:
