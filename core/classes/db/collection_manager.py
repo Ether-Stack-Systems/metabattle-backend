@@ -87,6 +87,11 @@ class CollectionManager(Generic[EntityT]):
         item_dict.update(kwargs)
         return self.item_from_dict(item_dict)
 
+    def update_many_with(self, filter: dict, **kwargs) -> int:
+        kwargs['updated'] = datetime.now()
+        res = self.mongodb_collection.update_many(filter, {'$set': kwargs})
+        return res.modified_count
+
     def remove(self, item: EntityT) -> bool:
         res = self.mongodb_collection.delete_one(
             {self.primary_key_name: item.primary_key}
