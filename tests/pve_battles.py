@@ -17,8 +17,8 @@ player_private_key = mnemonic.to_private_key(player_mnemonic)
 player_address = account.address_from_private_key(player_private_key)
 
 
-def test_api_flow(base_url: str, battles_to_play: int, auth_token: str | None):
-    print(f'\n+ Auth + {battles_to_play} PvE battles!\n')
+def run_pve_battles(base_url: str, battles_to_play: int, auth_token: str | None):
+    print(f'TEST: Auth -> {battles_to_play} PvE battles!\n')
     print(f"Player address: {player_address}\n")
 
     if auth_token is None:
@@ -91,4 +91,4 @@ def test_api_flow(base_url: str, battles_to_play: int, auth_token: str | None):
 if __name__ == "__main__":
     params = get_test_params()
 
-    test_api_flow(params.api_url, params.battle_count, params.auth_token)
+    run_pve_battles(params.api_url, params.battle_count, params.auth_token)

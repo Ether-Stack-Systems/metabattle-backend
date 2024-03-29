@@ -33,9 +33,11 @@ class Settings(BaseSettings):
     # TODO: different game settings class
     pve_meta_reward_amount: float = 1
     pve_max_score: int = 2
+    pve_metapunks_multiplier: int = 3
 
     pve_bets_max_score: int = 3
     pve_bets_max_amount: float = 420
+    bet_fee_percent: float | None = 0.025
 
     pve_limit_period: timedelta = timedelta(days=1)
     pve_battles_limit: int = 50

@@ -34,8 +34,8 @@ def send_payment(receiver_address, amount, note):
     return txid
 
 
-def test_api_flow(base_url: str, battles_to_play: int, auth_token: str | None):
-    print(f'\n+ Auth + {battles_to_play} PvE Bet battles!\n')
+def run_pve_bets_battles(base_url: str, battles_to_play: int, auth_token: str | None):
+    print(f'TEST: Auth -> {battles_to_play} PvE Bet battles!\n')
     print(f'Player address: {player_address}\n')
 
     if auth_token is None:
@@ -60,12 +60,11 @@ def test_api_flow(base_url: str, battles_to_play: int, auth_token: str | None):
 
     for i in range(battles_to_play):
         print(f"#{i + 1} BATTLE")
-        amount = i + 1
+        amount = (i + 1) * 7
         response = requests.post(f"{base_url}/pve/bet/create?auth_token={auth_token}&amount={amount}")
         result = response.json()["result"]
-        print(result)
+        print(f'Bet = {result}\n')
         pay_tx_info = result["tx_data"]
-        print(f"\nMETA bet pay tx:\n{pay_tx_info}\n")
 
         pay_txid = send_payment(pay_tx_info["receiver_address"], pay_tx_info["amount_micros"], pay_tx_info["note"])
 
@@ -89,10 +88,10 @@ def test_api_flow(base_url: str, battles_to_play: int, auth_token: str | None):
                 print(f"\nBattle ended. Result: {result}, META earned: {meta_earned}.\n")
                 break
 
-    print(f'\nPlayed {battles_to_play} PvE Bet Battles!')
+    print(f'Played {battles_to_play} PvE Bets Battles!\n')
 
 
 if __name__ == "__main__":
     params = get_test_params()
 
-    test_api_flow(params.api_url, params.battle_count, params.auth_token)
+    run_pve_bets_battles(params.api_url, params.battle_count, params.auth_token)

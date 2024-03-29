@@ -37,6 +37,7 @@ class MetaBetInfo:
     amount: float
     tx_data: TxData
     txid: str | None = None
+    fee_amount: float | None = None
 
 
 @dataclass_json
@@ -45,6 +46,7 @@ class MetaBet(BaseEntity['MetaBet']):
     player_id: str
     amount: float
     tx_data: TxData
+    fee_amount: float | None = None
     battle_id: str | None = None
     txid: str | None = None
 
@@ -52,10 +54,15 @@ class MetaBet(BaseEntity['MetaBet']):
     updated: datetime = field(default_factory=datetime.now)
     id: str = field(default_factory=get_uuid)
 
+    @property
+    def total_amount(self) -> float:
+        return self.amount - (self.fee_amount or 0)
+
     def to_info(self) -> MetaBetInfo:
         return MetaBetInfo(
             id=self.id,
             amount=self.amount,
             tx_data=self.tx_data,
-            txid=self.txid
+            txid=self.txid,
+            fee_amount=self.fee_amount
         )

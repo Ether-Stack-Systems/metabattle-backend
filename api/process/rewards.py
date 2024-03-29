@@ -57,6 +57,7 @@ def pay_meta(player: Player, battle_id: str, amount: float, bet_id: str | None =
 
 def create_bet(player: Player, amount: float, battle_id: str | None = None) -> MetaBet:
     logger.debug(f'Creating bet for {player.id} with {amount} META')
+
     # TODO: refactor — create without id exposed
     meta_bet_id = get_uuid()
     tx_data = TxData(
@@ -65,12 +66,14 @@ def create_bet(player: Player, amount: float, battle_id: str | None = None) -> M
         receiver_address=TREASURY_ADDRESS,
         note=entity_id_to_metabattle_id('meta_bets', meta_bet_id)
     )
+    fee_amount = amount * settings.bet_fee_percent if settings.bet_fee_percent is not None else None
     meta_bet = MetaBet(
         id=meta_bet_id,
         player_id=player.id,
         amount=amount,
         tx_data=tx_data,
-        battle_id=battle_id
+        battle_id=battle_id,
+        fee_amount=fee_amount
     )
     db.meta_bets.create(meta_bet)
     return meta_bet
@@ -101,10 +104,9 @@ def verify_bet(player: Player, amount: float, txid: str) -> MetaBet:
 
 def calculate_meta_prize_amount(player: Player, meta_bet: MetaBet | None = None) -> float:
     if meta_bet is not None:
-        # TODO: take fees here
-        return meta_bet.amount * 2
-    metapunks_multiplier = 3 if len(player.metapunks) > 0 else 1
-    return settings.pve_meta_reward_amount * metapunks_multiplier
+        return meta_bet.total_amount * 2
+    multiplier = settings.pve_metapunks_multiplier if len(player.metapunks) > 0 else 1
+    return settings.pve_meta_reward_amount * multiplier
 
 
 def aggregate_reward_infos(sent_rewards: list[MetaReward], failed_rewards: list[MetaReward]) -> dict:

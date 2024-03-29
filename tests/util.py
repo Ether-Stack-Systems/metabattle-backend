@@ -27,7 +27,9 @@ def parse_command_line_args():
 
     parser.add_argument("--server", "-s", type=str, default=ServerName.LOCAL, help='Which server to test')
     parser.add_argument("--battles", "-b", type=int, default=1, help='Number of battles to play')
-    parser.add_argument("--auth", "-a", action='store_true', help='Skip auth step')
+    parser.add_argument("--noauth", "-a", action='store_true', help='Skip auth step')
+    parser.add_argument("--nopve", "-p", action='store_true', help='No pve battles')
+    parser.add_argument("--nobets", "-n", action='store_true', help='No bets pve battles')
 
     return parser.parse_args()
 
@@ -37,13 +39,17 @@ class TestParams:
     api_url: str
     battle_count: int
     auth_token: str | None
+    no_pve: bool = False
+    no_bets: bool = False
 
 
 def get_test_params() -> TestParams:
     args = parse_command_line_args()
-    auth_token = LOCAL_AUTH_TOKEN if args.auth and args.server == ServerName.LOCAL else None
+    auth_token = LOCAL_AUTH_TOKEN if args.noauth and args.server == ServerName.LOCAL else None
     return TestParams(
         api_url=server_url_by_name(args.server),
         battle_count=args.battles,
-        auth_token=auth_token
+        auth_token=auth_token,
+        no_pve=args.nopve,
+        no_bets=args.nobets
     )
