@@ -11,14 +11,14 @@ from fastapi import FastAPI, HTTPException, Depends
 from starlette.middleware.cors import CORSMiddleware
 
 from api.database import db
-from api.database.model.players import Player, PlayerInfo
+from api.database.model.players import Player, PlayerInfo, MetaRewardInfo
 from api.database.model.pve_battles import PveBattleInfo
 from api.database.model.rewards import MetaBetInfo
 from api.process import players, rewards, auth
 from api.background import start_bg_tasks
 from core.classes import MetaError, ErrorCode
 from api.database.model.battles import Move
-from api.process.pve_battles import create_pve_battle, process_pve_round, process_pve_timeout
+from api.process.pve_battles import create_pve_battle, process_pve_round, process_pve_timeout, reward_to_info
 from api.migration import migrate
 from env import settings
 
@@ -327,10 +327,25 @@ def check_admin_password(password: str) -> None:
 
 @app.post('/rewards/resend', tags=['Rewards'])
 @wrap_exceptions
-async def resend_player_failed_rewards(player: Annotated[Player, Depends(get_player_by_token)]) -> dict:
-    player_rewards = db.meta_rewards.get_many(player_id=player.id, txid=None)
-    logger.info(f'Resending {len(player_rewards)} failed rewards for {player.id}...')
-    return await rewards.resend_failed_player_rewards(player, pending_rewards=player_rewards)
+async def resend_player_failed_rewards(player: Annotated[Player, Depends(get_player_by_token)]) -> dict[str, list[MetaRewardInfo]]:
+    sent_rewards = []
+    failed_rewards = []
+    for pending_reward_info in player.pending_rewards:
+        meta_reward = db.meta_rewards.get_by_primary_key(pending_reward_info.id)
+        sent_reward = rewards.pay_meta_reward(player, meta_reward, wait_rounds=settings.tx_wait_rounds)
+        if sent_reward.txid is not None:
+            sent_rewards.append(sent_reward)
+        else:
+            failed_rewards.append(sent_reward)
+
+    if len(sent_rewards) > 0:
+        player.pending_rewards = [reward_to_info(r) for r in failed_rewards]
+        db.players.update(player)
+
+    return {
+        'sent': [reward_to_info(r) for r in sent_rewards],
+        'failed': [reward_to_info(r) for r in failed_rewards]
+    }
 
 
 @app.post('/rewards/resend/all', tags=['Rewards'])

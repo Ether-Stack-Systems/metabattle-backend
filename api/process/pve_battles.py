@@ -2,9 +2,9 @@ import logging
 
 from api.database import db
 from api.database.model.battles import RoundResult, Move
-from api.database.model.players import Player
+from api.database.model.players import Player, MetaRewardInfo
 from api.database.model.pve_battles import PveBattle, PveRound, PveEnd
-from api.database.model.rewards import MetaBet
+from api.database.model.rewards import MetaBet, MetaReward
 from api.process import rewards
 from api.process.battles import choose_random_move, get_round_result, get_round_score
 from api.process.rewards import calculate_meta_prize_amount
@@ -51,12 +51,12 @@ def update_pve_battle(pve_battle: PveBattle, pve_round: PveRound) -> PveBattle:
     return pve_battle
 
 
-def pay_pve_reward(pve_battle: PveBattle, player: Player) -> float:
-    if not pve_battle.player_won():
-        return 0
-
-    meta_reward = rewards.pay_meta(player, pve_battle.id, pve_battle.meta_prize_amount, pve_battle.meta_bet_id)
-    return meta_reward.amount
+def reward_to_info(reward: MetaReward) -> MetaRewardInfo:
+    return MetaRewardInfo(
+        id=reward.id,
+        amount=reward.amount,
+        created=reward.created
+    )
 
 
 def record_player_pve(pve_battle: PveBattle, player: Player) -> Player:
@@ -66,7 +66,9 @@ def record_player_pve(pve_battle: PveBattle, player: Player) -> Player:
 
     if pve_battle.player_won():
         player.pve_won += 1
-        pay_pve_reward(pve_battle, player)
+        meta_reward = rewards.pay_meta(player, pve_battle.id, pve_battle.meta_prize_amount, pve_battle.meta_bet_id)
+        if meta_reward.txid is None:
+            player.pending_rewards.append(reward_to_info(meta_reward))
 
     db.players.update(player)
     logger.debug(f'Player {player.id} updated after PVE: {player.to_info()}')

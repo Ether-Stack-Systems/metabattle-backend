@@ -81,11 +81,10 @@ def create_bet(player: Player, amount: float, battle_id: str | None = None) -> M
 
 def verify_bet(player: Player, amount: float, txid: str) -> MetaBet:
     logger.debug(f'Verifying bet for {player.id} with {amount} META')
-    recorded_bets_cnt = db.meta_bets.count(pay_txid=txid)
-    if recorded_bets_cnt > 0:
+    if db.meta_bets.exists(pay_txid=txid):
         raise MetaError(
             code=ErrorCode.TX_ALREADY_RECORDED,
-            message=f'Transaction {txid} already recorded {recorded_bets_cnt} times'
+            message=f'Transaction {txid} already recorded!'
         )
 
     # TODO: refactor to use data from bet itself
@@ -98,6 +97,7 @@ def verify_bet(player: Player, amount: float, txid: str) -> MetaBet:
     meta_bet_id = entity_id_from_metabattle_id(tx_info.note)
     meta_bet = db.meta_bets.get_by_primary_key(meta_bet_id)
     meta_bet.txid = txid
+    meta_bet.fee_amount = settings.bet_fee_percent * amount
     db.meta_bets.update(meta_bet)
     return meta_bet
 
@@ -105,6 +105,7 @@ def verify_bet(player: Player, amount: float, txid: str) -> MetaBet:
 def calculate_meta_prize_amount(player: Player, meta_bet: MetaBet | None = None) -> float:
     if meta_bet is not None:
         return meta_bet.total_amount * 2
+
     multiplier = settings.pve_metapunks_multiplier if len(player.metapunks) > 0 else 1
     return settings.pve_meta_reward_amount * multiplier
 

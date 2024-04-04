@@ -46,7 +46,7 @@ class MetaBet(BaseEntity['MetaBet']):
     player_id: str
     amount: float
     tx_data: TxData
-    fee_amount: float | None = None
+    fee_amount: float = 0
     battle_id: str | None = None
     txid: str | None = None
 
@@ -56,7 +56,7 @@ class MetaBet(BaseEntity['MetaBet']):
 
     @property
     def total_amount(self) -> float:
-        return self.amount - (self.fee_amount or 0)
+        return self.amount - self.fee_amount
 
     def to_info(self) -> MetaBetInfo:
         return MetaBetInfo(

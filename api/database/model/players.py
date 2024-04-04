@@ -10,6 +10,14 @@ from core.classes.db import BaseEntity
 
 @dataclass_json
 @dataclass
+class MetaRewardInfo:
+    id: str
+    amount: float
+    created: datetime
+
+
+@dataclass_json
+@dataclass
 class PlayerInfo:
     id: str
     meta_opted_in: bool
@@ -20,6 +28,7 @@ class PlayerInfo:
     delay_before_next_pve_seconds: int | None = None
     current_pve_battle: PveBattleInfo | None = None
     pve_delay_seconds: int | None = None
+    pending_rewards: list[MetaRewardInfo] = field(default_factory=list)
 
 
 @dataclass_json
@@ -32,6 +41,7 @@ class Player(BaseEntity['Player']):
 
     auth_token: str | None = None
     current_pve_battle: PveBattleInfo | None = None
+    pending_rewards: list[MetaRewardInfo] = field(default_factory=list)
 
     pve_count: int = 0
     pve_won: int = 0
@@ -58,5 +68,6 @@ class Player(BaseEntity['Player']):
             metapunks=self.metapunks,
             delay_before_next_pve_seconds=self.pve_delay_seconds,
             current_pve_battle=self.current_pve_battle,
-            pve_delay_seconds=self.pve_delay_seconds
+            pve_delay_seconds=self.pve_delay_seconds,
+            pending_rewards=self.pending_rewards
         )
