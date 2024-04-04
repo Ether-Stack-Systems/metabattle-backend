@@ -304,7 +304,7 @@ async def get_pve_leaderboard(max_count: int | None = None) -> list[PlayerStats]
 
 # PLAYER API
 
-@app.get('/player/', tags=['Player'])
+@app.post('/player/', tags=['Player'])
 @wrap_exceptions
 async def get_player_by_auth_token_or_wallet(auth_token: str | None = None, player_id: str | None = None) -> PlayerInfo:
     if auth_token is None and player_id is None:
@@ -314,6 +314,11 @@ async def get_player_by_auth_token_or_wallet(auth_token: str | None = None, play
         player = players.get_updated_player_from_token(auth_token)
     else:
         player = players.get_updated_player_by_id(player_id)
+
+    pending_rewards = db.meta_rewards.get_many(player_id=player.id, txid=None)
+    if len(pending_rewards) > 0:
+        player.pending_rewards = [reward_to_info(r) for r in pending_rewards]
+        db.players.update(player)
 
     return player.to_info()
 
@@ -327,7 +332,7 @@ def check_admin_password(password: str) -> None:
 
 @app.post('/rewards/resend', tags=['Rewards'])
 @wrap_exceptions
-async def resend_player_failed_rewards(player: Annotated[Player, Depends(get_player_by_token)]) -> dict[str, list[MetaRewardInfo]]:
+async def resend_player_failed_rewards(player: Annotated[Player, Depends(get_player_by_token)]) -> dict:
     sent_rewards = []
     failed_rewards = []
     for pending_reward_info in player.pending_rewards:
