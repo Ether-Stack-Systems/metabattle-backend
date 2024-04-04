@@ -1,9 +1,9 @@
 import logging
 
-from api import process
 from api.database import db
 from api.database.model.players import Player
 from api.database.model.rewards import MetaReward, MetaBet, TxData
+from api.process.players import get_updated_player_by_id
 from core.blockchain import TREASURY_ADDRESS, meta
 from core.blockchain.meta import META_ASA_ID
 from core.classes import MetaError, ErrorCode
@@ -137,7 +137,7 @@ async def resend_failed_rewards(pending_rewards: list[MetaReward]) -> dict:
     for reward in pending_rewards:
         player = player_by_id.get(reward.player_id)
         if player is None:
-            player = process.players.get_updated_by_id(reward.player_id)
+            player = get_updated_player_by_id(reward.player_id)
             player_by_id[player.id] = player
 
         sent_reward = pay_meta_reward(player, reward, wait_rounds=settings.tx_wait_rounds)
@@ -146,6 +146,18 @@ async def resend_failed_rewards(pending_rewards: list[MetaReward]) -> dict:
         else:
             failed_rewards.append(sent_reward)
 
+    return aggregate_reward_infos(successful_rewards, failed_rewards)
+
+
+async def resend_failed_player_rewards(player: Player, pending_rewards: list[MetaReward]) -> dict:
+    successful_rewards = []
+    failed_rewards = []
+    for reward in pending_rewards:
+        sent_reward = pay_meta_reward(player, reward, wait_rounds=settings.tx_wait_rounds)
+        if sent_reward.txid is not None:
+            successful_rewards.append(sent_reward)
+        else:
+            failed_rewards.append(sent_reward)
     return aggregate_reward_infos(successful_rewards, failed_rewards)
 
 

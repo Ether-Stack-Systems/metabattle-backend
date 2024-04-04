@@ -70,8 +70,8 @@ def run_pve_bets_battles(base_url: str, battles_to_play: int, auth_token: str | 
 
         # TODO: case where no verify was called but still battle start called
 
-        _ = requests.post(f"{base_url}/pve/bet/verify?auth_token={auth_token}&amount={amount}&pay_txid={pay_txid}")
-        print("\nMETA bet verified. Battle started.", "\n")
+        response = requests.post(f"{base_url}/pve/bet/verify?auth_token={auth_token}&amount={amount}&pay_txid={pay_txid}")
+        print(f"\nMETA bet verified. Battle started: {response.json()}\n")
 
         while True:
             move = "rock"

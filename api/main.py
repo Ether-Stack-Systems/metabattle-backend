@@ -26,7 +26,7 @@ from env import settings
 # TODO: create app in separate file
 app = FastAPI(
     title='MetaBattle API',
-    version='0.8.2',
+    version='0.8.3',
     debug=True
 )
 app.add_middleware(
@@ -54,7 +54,7 @@ start_time = datetime.now()
 # Helpers
 
 def get_player_by_token(auth_token: str) -> Player:
-    return players.get_updated_from_token(auth_token)
+    return players.get_updated_player_from_token(auth_token)
 
 
 ResultT = TypeVar('ResultT')
@@ -311,13 +311,9 @@ async def get_player_by_auth_token_or_wallet(auth_token: str | None = None, play
         raise HTTPException(status_code=400, detail='Either auth_token or player_id must be provided!')
 
     if auth_token is not None:
-        player = players.get_updated_from_token(auth_token)
+        player = players.get_updated_player_from_token(auth_token)
     else:
-        player = players.get_updated_by_id(player_id)
-
-    # TODO: remove, just for test
-    if player.id == '2SYIMBQYNMQBA2D2I25ODDY6W546LQNXBLTYZIHMTQ2QXPB3LZVAZ5PLGI':
-        player.pve_delay_seconds = 420
+        player = players.get_updated_player_by_id(player_id)
 
     return player.to_info()
 
@@ -331,12 +327,10 @@ def check_admin_password(password: str) -> None:
 
 @app.post('/rewards/resend', tags=['Rewards'])
 @wrap_exceptions
-async def resend_player_failed_rewards(password: str, player_id: str | None = None) -> dict:
-    check_admin_password(password)
-    player_rewards = db.meta_rewards.get_many(player_id=player_id, txid=None)
-    logger.info(f'Resending {len(player_rewards)} failed rewards for {player_id}...')
-
-    return await rewards.resend_failed_rewards(player_rewards)
+async def resend_player_failed_rewards(player: Annotated[Player, Depends(get_player_by_token)]) -> dict:
+    player_rewards = db.meta_rewards.get_many(player_id=player.id, txid=None)
+    logger.info(f'Resending {len(player_rewards)} failed rewards for {player.id}...')
+    return await rewards.resend_failed_player_rewards(player, pending_rewards=player_rewards)
 
 
 @app.post('/rewards/resend/all', tags=['Rewards'])
