@@ -15,12 +15,16 @@ TREASURY_PRIVATE_KEY = mnemonic.to_private_key(settings.algo_mnemonic)
 TREASURY_ADDRESS = account.address_from_private_key(TREASURY_PRIVATE_KEY)
 
 indexer_client: indexer.IndexerClient = indexer.IndexerClient(indexer_token=settings.algod_token,
-                                                              indexer_address=settings.algo_indexer_address)
+                                                              indexer_address=settings.algo_indexer_address,
+                                                              headers={
+                                                                  'User-Agent': 'py-algorand-sdk',
+                                                                  'x-algo-api-token': settings.algod_token
+                                                              })
 
 algod_client: algod.AlgodClient = algod.AlgodClient(settings.algod_token, settings.algod_address,
                                                     headers={
                                                         'User-Agent': 'py-algorand-sdk',
-                                                        'X-API-Key': settings.algod_token
+                                                        'x-algo-api-token': settings.algod_token
                                                     })
 
 
