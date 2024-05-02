@@ -7,7 +7,7 @@ services:
         entrypoint: scripts/run.sh
         volumes:
             - ".:/app"
-            - "/tmp/${APP_TMP_DIR:-${SERVICE_NAME}}:/tmp"
+            - "/tmp/meta-battle:/tmp"
         ports:
             - "${SERVER_PORT}:${SERVER_PORT}"
         expose:
@@ -26,4 +26,4 @@ services:
         restart: always
         command: mongod --port ${MONGODB_PORT}
         volumes:
-            - "/var/lib/${DB_NAME:-${SERVICE_NAME}}:/data/db"
+            - "/var/lib/mongodb-metachess:/data/db"
