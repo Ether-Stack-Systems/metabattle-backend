@@ -8,6 +8,7 @@ class Settings(BaseSettings):
 
     mongodb_host: str
     mongodb_port: int
+    db_name: str | None = None
     migrate: bool = True
 
     algo_mnemonic: str
@@ -41,10 +42,6 @@ class Settings(BaseSettings):
 
     pve_limit_period: timedelta = timedelta(days=1)
     pve_battles_limit: int = 50
-
-    @property
-    def db_name(self):
-        return self.service_name
 
     model_config = SettingsConfigDict(env_file='.env', env_file_encoding='utf-8')
 
