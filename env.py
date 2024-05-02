@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     pve_limit_period: timedelta = timedelta(days=1)
     pve_battles_limit: int = 50
 
+    app_tmp_dir: str | None = None  # TODO: remove, it is useless, needed only so it could be mentioned in env file for dcoker-compose lol
+
     model_config = SettingsConfigDict(env_file='.env', env_file_encoding='utf-8')
 
 
