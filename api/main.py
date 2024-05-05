@@ -296,7 +296,7 @@ async def get_pve_leaderboard(max_count: int | None = None) -> list[PlayerStats]
             pve_won=player.pve_won,
             meta_earned=player.meta_earned
         ))
-    player_infos = sorted(player_infos, key=lambda p: p.pve_count, reverse=True)
+    player_infos = sorted(player_infos, key=lambda p: p.meta_earned, reverse=True)
     if max_count is not None:
         player_infos = player_infos[:max_count]
     return player_infos
