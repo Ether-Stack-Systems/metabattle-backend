@@ -287,8 +287,12 @@ async def end_battle_because_of_timeout(player: Annotated[Player, Depends(get_pl
 @app.get('/pve/simple/leaderboard', tags=['PVE'])
 @wrap_exceptions
 async def get_pve_leaderboard(max_count: int | None = None) -> list[PlayerStats]:
-    # TODO: optimize
-    all_players = db.players.get_all()
+    all_players = db.players.get_many_by_query(
+        query_dict={},
+        sort_by='pve_stats.meta_earned',
+        limit=max_count,
+        reversed=True
+    )
     player_infos = []
     for player in all_players:
         player_infos.append(PlayerStats(
@@ -298,9 +302,6 @@ async def get_pve_leaderboard(max_count: int | None = None) -> list[PlayerStats]
             pve_won=player.pve_stats.won,
             meta_earned=player.pve_stats.meta_earned
         ))
-    player_infos = sorted(player_infos, key=lambda p: p.meta_earned, reverse=True)
-    if max_count is not None:
-        player_infos = player_infos[:max_count]
     return player_infos
 
 
@@ -308,8 +309,12 @@ async def get_pve_leaderboard(max_count: int | None = None) -> list[PlayerStats]
 @app.get('/pve/leaderboard', tags=['PVE'])
 @wrap_exceptions
 async def get_pve_leaderboard(max_count: int | None = None) -> list[PlayerStats]:
-    # TODO: optimize
-    all_players = db.players.get_all()
+    all_players = db.players.get_many_by_query(
+        query_dict={},
+        sort_by='pve_bet_stats.meta_earned',
+        limit=max_count,
+        reversed=True
+    )
     player_infos = []
     for player in all_players:
         player_infos.append(PlayerStats(
@@ -319,9 +324,6 @@ async def get_pve_leaderboard(max_count: int | None = None) -> list[PlayerStats]
             pve_won=player.pve_bet_stats.won,
             meta_earned=player.pve_bet_stats.meta_earned
         ))
-    player_infos = sorted(player_infos, key=lambda p: p.meta_earned, reverse=True)
-    if max_count is not None:
-        player_infos = player_infos[:max_count]
     return player_infos
 
 
@@ -388,8 +390,9 @@ async def resend_all_failed_rewards(password: str, max_count: int | None = None)
 class DbGetParams(BaseModel):
     collection_name: str
     query: dict = {}
-    show_last_cnt: int | None = None
-    reverse: bool = False
+    limit: int | None = None
+    reversed: bool = False
+    sort_by: str | None = None
 
 
 @app.post('/db/find', tags=['DB'])
@@ -402,13 +405,13 @@ async def get_entities_by_dict_query(
     collection = db.get_collection_by_name(params.collection_name)
     if collection is None:
         raise HTTPException(status_code=404, detail=f'No such collection: {params.collection_name}!')
-    entities = collection.get_many(**params.query)
-    entity_dicts = [e.to_dict() for e in entities]
-    if params.reverse:
-        entity_dicts = reversed(entity_dicts)
-    if params.show_last_cnt is not None and len(entity_dicts) > params.show_last_cnt:
-        entity_dicts = entity_dicts[-params.show_last_cnt:]
-    return entity_dicts
+    entities = collection.get_many_by_query(
+        query_dict=params.query,
+        sort_by=params.sort_by,
+        reversed=params.reversed,
+        limit=params.limit
+    )
+    return [e.to_dict() for e in entities]
 
 
 class DbCountParams(BaseModel):

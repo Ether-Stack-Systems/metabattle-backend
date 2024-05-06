@@ -34,7 +34,6 @@ class Settings(BaseSettings):
     # TODO: different game settings class
     pve_meta_reward_amount: float = 1
     pve_max_score: int = 2
-    pve_metapunks_multiplier: int = 3
 
     pve_bets_max_score: int = 3
     pve_bets_max_amount: float = 420
