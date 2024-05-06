@@ -283,18 +283,41 @@ async def end_battle_because_of_timeout(player: Annotated[Player, Depends(get_pl
     return player.to_info()
 
 
-@app.get('/pve/leaderboard', tags=['PVE'])
+# TODO: rename to /pve/lead and change api call on front
+@app.get('/pve/simple/leaderboard', tags=['PVE'])
 @wrap_exceptions
 async def get_pve_leaderboard(max_count: int | None = None) -> list[PlayerStats]:
+    # TODO: optimize
     all_players = db.players.get_all()
     player_infos = []
     for player in all_players:
         player_infos.append(PlayerStats(
             id=player.id,
             name=player.show_name,
-            pve_count=player.pve_count,
-            pve_won=player.pve_won,
-            meta_earned=player.meta_earned
+            pve_count=player.pve_stats.battles,
+            pve_won=player.pve_stats.won,
+            meta_earned=player.pve_stats.meta_earned
+        ))
+    player_infos = sorted(player_infos, key=lambda p: p.meta_earned, reverse=True)
+    if max_count is not None:
+        player_infos = player_infos[:max_count]
+    return player_infos
+
+
+# TODO: rename to /pve/bets/lead and change api call on front
+@app.get('/pve/leaderboard', tags=['PVE'])
+@wrap_exceptions
+async def get_pve_leaderboard(max_count: int | None = None) -> list[PlayerStats]:
+    # TODO: optimize
+    all_players = db.players.get_all()
+    player_infos = []
+    for player in all_players:
+        player_infos.append(PlayerStats(
+            id=player.id,
+            name=player.show_name,
+            pve_count=player.pve_bet_stats.battles,
+            pve_won=player.pve_bet_stats.won,
+            meta_earned=player.pve_bet_stats.meta_earned
         ))
     player_infos = sorted(player_infos, key=lambda p: p.meta_earned, reverse=True)
     if max_count is not None:

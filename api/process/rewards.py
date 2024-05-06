@@ -1,4 +1,5 @@
 import logging
+import random
 
 from api.database import db
 from api.database.model.players import Player
@@ -14,6 +15,24 @@ from env import settings
 logger = logging.getLogger(__name__)
 
 
+TX_NOTE_PREFIXES = [
+    'GODLIKE DANCE',
+    'You are the BEST',
+    'From Cometa with ❤️',
+    'You are a LEGEND',
+    'Enjoy you day',
+    'Your day gonna be successful now',
+    'You are the KING',
+    'GETTING RICH',
+    'You are genius'
+]
+
+
+def get_tx_note_text(player_name: str) -> str:
+    text_prefix = random.choice(TX_NOTE_PREFIXES)
+    return f'{text_prefix}, {player_name}!'
+
+
 def pay_meta_reward(player: Player, meta_reward: MetaReward, wait_rounds: int | None = None) -> MetaReward:
     if not player.meta_opted_in:
         logger.error(f'Not opted in for META, cannot pay META to {player.id}')
@@ -23,7 +42,7 @@ def pay_meta_reward(player: Player, meta_reward: MetaReward, wait_rounds: int | 
         txid = meta.send(
             player.id,
             meta_reward.amount,
-            note=f'GODLIKE DANCE, {player.show_name}!',
+            note=get_tx_note_text(player.name),
             wait_rounds=wait_rounds
         )
         meta_reward.txid = txid
@@ -40,9 +59,6 @@ def pay_meta(player: Player, battle_id: str, amount: float, bet_id: str | None =
             code=ErrorCode.REWARD_ALREADY_PAID,
             message=f'Reward for battle {battle_id} is already paid!'
         )
-
-    player.meta_earned += amount
-    db.players.update(player)
 
     reward = MetaReward(
         player_id=player.id,
@@ -106,8 +122,7 @@ def calculate_meta_prize_amount(player: Player, meta_bet: MetaBet | None = None)
     if meta_bet is not None:
         return meta_bet.total_amount * 2
 
-    multiplier = settings.pve_metapunks_multiplier if len(player.metapunks) > 0 else 1
-    return settings.pve_meta_reward_amount * multiplier
+    return settings.pve_meta_reward_amount if player.has_metapunks() else 0
 
 
 def aggregate_reward_infos(sent_rewards: list[MetaReward], failed_rewards: list[MetaReward]) -> dict:

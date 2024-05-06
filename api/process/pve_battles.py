@@ -59,13 +59,30 @@ def reward_to_info(reward: MetaReward) -> MetaRewardInfo:
     )
 
 
+def update_battle_stats(player: Player, pve_battle: PveBattle) -> Player:
+    if pve_battle.meta_bet_info is None:
+        player.pve_stats.battles += 1
+        if pve_battle.player_won():
+            player.pve_stats.won += 1
+            if pve_battle.end.meta_earned is not None:
+                player.pve_stats.meta_earned += pve_battle.end.meta_earned
+    else:
+        player.pve_bet_stats.battles += 1
+        if pve_battle.player_won():
+            player.pve_bet_stats.won += 1
+            player.pve_bet_stats.meta_earned += pve_battle.meta_prize_amount - pve_battle.meta_bet_info.amount
+        else:
+            player.pve_bet_stats.meta_earned -= pve_battle.meta_bet_info.amount
+
+    return player
+
+
 def record_player_pve(pve_battle: PveBattle, player: Player) -> Player:
-    player.pve_count += 1
     player.day_battle_count = (player.day_battle_count or 0) + 1
     player.current_pve_battle = None
+    player = update_battle_stats(player, pve_battle)
 
     if pve_battle.player_won():
-        player.pve_won += 1
         meta_reward = rewards.pay_meta(player, pve_battle.id, pve_battle.meta_prize_amount, pve_battle.meta_bet_id)
         if meta_reward.txid is None:
             player.pending_rewards.append(reward_to_info(meta_reward))
